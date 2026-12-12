@@ -301,24 +301,4 @@ with c3:
     if st.button("🗑️ Clear Torture History"): st.session_state.price_history = {}; st.success("Cleared!")
 st.caption(f"Update: {datetime.now().strftime('%H:%M:%S')} | V18 MAKHAN - AutoRefresh {'ON' if auto_refresh else 'OFF'} + 3 Batti + Sweep")
             # ============ SWEEP - 3 BATTI KE JUST NEECHE ============
-            sweep_txt, sweep_detail, sweep_color = check_liquidity_sweep(df, ltp)
-            st.markdown("**💧 Liquidity Sweep - Nifty Wala**")
-            if sweep_color == "green":
-                st.success(f"🟢 {sweep_txt} - {sweep_detail}")
-            elif sweep_color == "red":
-                st.error(f"🔴 {sweep_txt} - {sweep_detail}")
-            elif sweep_color == "orange":
-                st.warning(f"🟡 {sweep_txt} - {sweep_detail}")
-            else:
-                st.info(f"⚪ {sweep_txt} - {sweep_detail}")
-
-if torture_alerts: st.error(f"🚨 TORTURE ALERT: {', '.join(torture_alerts)}")
-st.divider()
-c1,c2,c3 = st.columns(3)
-with c1:
-    if st.button("🔔 TEST BEEP"): play_beep("FIRE"); st.success("Beep baja?")
-with c2:
-    if st.button("🔄 Refresh Now"): st.rerun()
-with c3:
-    if st.button("🗑️ Clear Torture History"): st.session_state.price_history = {}; st.success("Cleared!")
-st.caption(f"Update: {datetime.now().strftime('%H:%M:%S')} | V18 MAKHAN + Sweep")
+            
