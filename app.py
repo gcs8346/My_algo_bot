@@ -1,5 +1,4 @@
 # pip install streamlit-autorefresh
-
 import streamlit as st
 import pandas as pd
 import requests
@@ -7,41 +6,34 @@ import urllib.parse
 from datetime import datetime, timedelta
 import streamlit.components.v1 as components
 
-st.set_page_config(page_title="Topu V18 MAKHAN", layout="wide")
+st.set_page_config(page_title="Topu V19 MAKHAN", layout="wide")
 
-# ============ PASTE 1 - LIQUIDITY SWEEP - IMPORT KE NEECHE ============
+# --- LIQUIDITY SWEEP ---
 def check_liquidity_sweep(df, ltp):
-    # Koi FIX number nahi - Sab LIVE df se
     if df is None or len(df) < 5 or not ltp:
         return "NO SWEEP", "Wait Karo - Data kam hai", "grey"
     try:
-        # Pichli candles ka High/Low - Last wali ko chhod ke
         prev_high = df['high'].iloc[:-1].max()
         prev_low = df['low'].iloc[:-1].min()
         last = df.iloc[-1]
-        # BEARISH SWEEP - Upar gaya, wapas andar aaya
         if last['high'] > prev_high and ltp < prev_high:
             return "BEARISH SWEEP - PE Sell", f"High {prev_high:.1f} sweep karke wapas {ltp:.1f}", "red"
-        # BULLISH SWEEP - Neeche gaya, wapas andar aaya
         if last['low'] < prev_low and ltp > prev_low:
             return "BULLISH SWEEP - CE Buy", f"Low {prev_low:.1f} sweep karke wapas {ltp:.1f}", "green"
-        # Paas me hai - Alert
         if ltp > prev_high * 0.999:
-            return "NEAR UPAR LIQUIDITY", f"Upar Liquidity {prev_high:.1f} paas hai - Sweep ka wait", "orange"
+            return "NEAR UPAR LIQUIDITY", f"Upar Liquidity {prev_high:.1f} paas hai", "orange"
         if ltp < prev_low * 1.001:
-            return "NEAR NEECHE LIQUIDITY", f"Neeche Liquidity {prev_low:.1f} paas hai - Sweep ka wait", "orange"
+            return "NEAR NEECHE LIQUIDITY", f"Neeche Liquidity {prev_low:.1f} paas hai", "orange"
         return "NO SWEEP", f"Upar {prev_high:.1f} | Neeche {prev_low:.1f} | LTP {ltp:.1f}", "grey"
     except:
         return "NO SWEEP", "Wait Karo", "grey"
-# ============ SWEEP KHATAM ============
 
-# AUTO REFRESH FIX - V18
 try:
     from streamlit_autorefresh import st_autorefresh
     auto_refresh = st.sidebar.checkbox("⚡ Auto-Refresh LIVE", value=True)
     refresh_sec = st.sidebar.slider("Refresh Sec", 2, 30, 5)
     if auto_refresh:
-        st_autorefresh(interval=refresh_sec*1000, key="v18_autorefresh")
+        st_autorefresh(interval=refresh_sec*1000, key="v19_autorefresh")
 except:
     st.sidebar.warning("pip install streamlit-autorefresh")
     auto_refresh = False
@@ -51,11 +43,11 @@ if 'price_history' not in st.session_state:
 if 'avg_entries' not in st.session_state:
     st.session_state.avg_entries = []
 
-st.title("🔥 Topu V18 - MAKHAN | Auto-Refresh + OI Meter + Torture Alert + 3 Batti + Sweep")
-
+st.title("🔥 Topu V19 - MAKHAN | 5min + RSI + VWAP + Volume + OI + 3 Batti")
 st.sidebar.header("Topu ka Upstox Setup")
 token = st.sidebar.text_input("Naya Token Daal", type="password")
-tf = st.sidebar.selectbox("Timeframe", ["1minute","5minute","15minute"], index=0)
+# 1,3,5,15 - Default 5minute
+tf = st.sidebar.selectbox("Timeframe", ["1minute","3minute","5minute","15minute"], index=2)
 beep_on = st.sidebar.checkbox("🔊 BEEP ON/OFF", value=True)
 
 if not token:
@@ -86,34 +78,34 @@ def get_ltp(k):
     except: return None
 
 def get_candles(k, timeframe):
+    # LOGIC: Pehle seedha timeframe mango, na mile to 1min se jod ke banao
+    # 15min ke liye 5min ko 3 jod ke banao
     try:
         enc = urllib.parse.quote(k, safe='')
-        url1 = f"https://api.upstox.com/v2/historical-candle/intraday/{enc}/1minute"
+        # 1. Seedha timeframe try karo
+        url1 = f"https://api.upstox.com/v2/historical-candle/intraday/{enc}/{timeframe}"
         r1 = requests.get(url1, headers=headers, timeout=10)
         if r1.status_code == 200:
             candles = r1.json().get('data', {}).get('candles', [])
+            if candles and len(candles) > 5:
+                df = pd.DataFrame(candles, columns=['time','open','high','low','close','volume','oi'])
+                df['time']=pd.to_datetime(df['time'])
+                df=df.sort_values('time').set_index('time')
+                return df.reset_index()
+        # 2. Fallback - 1min se jod ke banao
+        url_1 = f"https://api.upstox.com/v2/historical-candle/intraday/{enc}/1minute"
+        r2 = requests.get(url_1, headers=headers, timeout=10)
+        if r2.status_code == 200:
+            candles = r2.json().get('data', {}).get('candles', [])
             if candles and len(candles) > 2:
                 df = pd.DataFrame(candles, columns=['time','open','high','low','close','volume','oi'])
                 df['time']=pd.to_datetime(df['time'])
                 df=df.sort_values('time').set_index('time')
-                if timeframe!="1minute":
-                    mins=5 if timeframe=="5minute" else 15
+                if timeframe != "1minute":
+                    mins = {"3minute":3, "5minute":5, "15minute":15}.get(timeframe, 5)
                     df=df.resample(f'{mins}min').agg({'open':'first','high':'max','low':'min','close':'last','volume':'sum','oi':'last'}).dropna()
                 return df.reset_index()
-        to_date = datetime.now()
-        while to_date.weekday() >= 5: to_date -= timedelta(days=1)
-        from_date = to_date - timedelta(days=5)
-        url2 = f"https://api.upstox.com/v2/historical-candle/{enc}/1minute/{to_date.strftime('%Y-%m-%d')}/{from_date.strftime('%Y-%m-%d')}"
-        r2 = requests.get(url2, headers=headers, timeout=15)
-        candles = r2.json().get('data', {}).get('candles', [])
-        if not candles: return None
-        df = pd.DataFrame(candles, columns=['time','open','high','low','close','volume','oi'])
-        df['time']=pd.to_datetime(df['time'])
-        df=df.sort_values('time').set_index('time')
-        if timeframe!="1minute":
-            mins=5 if timeframe=="5minute" else 15
-            df=df.resample(f'{mins}min').agg({'open':'first','high':'max','low':'min','close':'last','volume':'sum','oi':'last'}).dropna()
-        return df.reset_index()
+        return None
     except: return None
 
 def get_option_chain_oi(underlying="NSE_INDEX|Nifty 50"):
@@ -140,57 +132,89 @@ def get_option_chain_oi(underlying="NSE_INDEX|Nifty 50"):
         pcr = total_pe_oi / total_ce_oi if total_ce_oi>0 else 0
         return {"pcr": pcr, "ce_chg": total_ce_chg, "pe_chg": total_pe_chg, "minus_ce": minus_ce, "minus_pe": minus_pe, "atm": atm, "total_ce": total_ce_oi, "total_pe": total_pe_oi}
     except: return None
-
-def get_3batti(df, df15, ltp):
-    b1 = False; b2 = False; b3 = False
-    b1_txt = "Data nahi"; b2_txt = "Data nahi"; b3_txt = "Data nahi"
-    try:
-        if df is not None and len(df) >= 6 and ltp:
-            last3_close = df['close'].iloc[-3:].max()
-            last_low = df['low'].iloc[-1]
-            if ltp > last3_close or (ltp > df['close'].iloc[-2] and ltp > df['close'].iloc[-3]):
-                b1 = True; b1_txt = f"Uth raha hai LTP {ltp:.1f} > {last3_close:.1f}"
-            else:
-                b1 = False; b1_txt = f"Atka hai LTP {ltp:.1f} < {last3_close:.1f}"
-            prev_low = df['low'].iloc[-11:-1].min() if len(df) >= 11 else df['low'].iloc[:-1].min()
-            curr_low = df['low'].iloc[-1]
-            if curr_low >= prev_low - 0.5:
-                b2 = True; b2_txt = f"Low Bacha {curr_low:.1f} >= {prev_low:.1f}"
-            else:
-                b2 = False; b2_txt = f"Low Toota {curr_low:.1f} < {prev_low:.1f}"
-        if df15 is not None and len(df15) >= 2:
-            last15 = df15.iloc[-1]
-            if last15['close'] > last15['open']:
-                b3 = True; b3_txt = f"15min Hari {last15['close']:.1f} > {last15['open']:.1f}"
-            else:
-                b3 = False; b3_txt = f"15min Laal {last15['close']:.1f} < {last15['open']:.1f}"
-    except:
-        pass
+def get_3batti_5min(df, df15, ltp):
+    # Sirf BAND batti - iloc[-1] chalti wali ko chhod do
+    if df is None or len(df) < 6:
+        return (False,"Data kam"), (False,"Data kam"), (False,"Data kam")
+    c1 = df.iloc[-4]; c2 = df.iloc[-3]; c3 = df.iloc[-2]
+    # BATTI 1 - 3 Band Hari + Close Upar
+    b1 = (c1['close'] < c2['close'] < c3['close']) and (c1['close'] > c1['open'] and c2['close'] > c2['open'] and c3['close'] > c3['open'])
+    b1_txt = f"3 Band Hari: {c1['close']:.1f} < {c2['close']:.1f} < {c3['close']:.1f}" if b1 else f"3 Batti fail - {c3['close']:.1f}"
+    # BATTI 2 - Low Bacha + Body 60%+
+    prev_low = df['low'].iloc[-12:-2].min()
+    body = abs(c3['close'] - c3['open'])
+    total_range = c3['high'] - c3['low'] if c3['high'] > c3['low'] else 1
+    body_pct = body / total_range * 100
+    b2 = (c3['low'] >= prev_low) and (body_pct >= 60)
+    b2_txt = f"Low Bacha {c3['low']:.1f} >= {prev_low:.1f} | Body {body_pct:.0f}%" if b2 else f"Low Toota / Wick Lambi - Body {body_pct:.0f}%"
+    # BATTI 3 - 15min BAND Hari
+    if df15 is not None and len(df15) >= 3:
+        last15 = df15.iloc[-2]
+        b3 = last15['close'] > last15['open']
+        b3_txt = f"15min Band Hari {last15['close']:.1f}" if b3 else f"15min Band Laal {last15['close']:.1f}"
+    else:
+        b3, b3_txt = False, "15min Data nahi"
     return (b1, b1_txt), (b2, b2_txt), (b3, b3_txt)
 
-def get_signal(df, ltp, oi_data):
-    if df is None or len(df) < 2: return f"💤 WAIT", f"Data kam hai", 0, 0, 0, 0
-    df['EMA9']=df['close'].ewm(span=9).mean(); df['EMA21']=df['close'].ewm(span=21).mean(); df['EMA50']=df['close'].ewm(span=50).mean()
-    delta = df['close'].diff(); gain = delta.where(delta>0, 0).rolling(14).mean(); loss = -delta.where(delta<0, 0).rolling(14).mean()
-    rs = gain / loss.replace(0, 0.001); df['RSI'] = 100 - (100/(1+rs)); df['RSI'] = df['RSI'].fillna(50)
-    df['Res']=df['high'].rolling(5).max(); df['Sup']=df['low'].rolling(5).min()
-    df['TR']=pd.concat([df['high']-df['low'], (df['high']-df['close'].shift()).abs(), (df['low']-df['close'].shift()).abs()], axis=1).max(axis=1)
-    df['ATR']=df['TR'].rolling(10).mean().fillna(df['close']*0.002)
-    last=df.iloc[-1]; diff=(ltp-last['close']) if ltp else 0; atr_val=last['ATR'] if pd.notna(last['ATR']) else last['close']*0.002
-    top_break=(ltp>df['high'].iloc[-4:-1].max()) if len(df)>=4 and ltp else False
-    e9 = last['EMA9'] if pd.notna(last['EMA9']) else last['close']; e21 = last['EMA21'] if pd.notna(last['EMA21']) else last['close']
-    e50 = last['EMA50'] if pd.notna(last['EMA50']) else last['close']; rsi_val = last['RSI'] if pd.notna(last['RSI']) else 50
-    score=sum([e9>e21, (ltp>e9) if ltp else False, rsi_val>52, (ltp>e50) if ltp else False, top_break])
-    res_val = last['Res'] if pd.notna(last['Res']) else last['high']; sup_val = last['Sup'] if pd.notna(last['Sup']) else last['low']
+def get_signal_v19(df, ltp, oi_data):
+    if df is None or len(df) < 10: return "💤 WAIT", "Data kam hai", 0, 0, 0, 0, 0
+    # Chalti batti hatao - sirf band batti se sab nikalenge
+    dfc = df.iloc[:-1].copy()
+    # VWAP - 5min wala
+    dfc['typ'] = (dfc['high'] + dfc['low'] + dfc['close'])/3
+    dfc['pv'] = dfc['typ'] * dfc['volume']
+    vwap = dfc['pv'].cumsum().iloc[-1] / dfc['volume'].cumsum().iloc[-1] if dfc['volume'].sum() > 0 else dfc['close'].iloc[-1]
+    # EMA 9/21/50
+    dfc['EMA9']=dfc['close'].ewm(span=9, adjust=False).mean()
+    dfc['EMA21']=dfc['close'].ewm(span=21, adjust=False).mean()
+    dfc['EMA50']=dfc['close'].ewm(span=50, adjust=False).mean()
+    # RSI 14
+    delta = dfc['close'].diff(); gain = delta.where(delta>0, 0).rolling(14).mean(); loss = -delta.where(delta<0, 0).rolling(14).mean()
+    rs = gain / loss.replace(0, 0.001); dfc['RSI'] = 100 - (100/(1+rs)); dfc['RSI'] = dfc['RSI'].fillna(50)
+    # ATR 10
+    dfc['TR']=pd.concat([dfc['high']-dfc['low'], (dfc['high']-dfc['close'].shift()).abs(), (dfc['low']-dfc['close'].shift()).abs()], axis=1).max(axis=1)
+    dfc['ATR']=dfc['TR'].rolling(10).mean().fillna(dfc['close']*0.002)
+    # Volume Spike
+    avg_vol = dfc['volume'].iloc[-6:-1].mean() if len(dfc) >= 6 else 0
+    last_vol = dfc['volume'].iloc[-1]
+    vol_spike = last_vol / avg_vol if avg_vol > 0 else 0
+    last=dfc.iloc[-1]
+    e9, e21, e50 = last['EMA9'], last['EMA21'], last['EMA50']
+    rsi_val = last['RSI']; atr_val = last['ATR']
+    res_val = dfc['high'].rolling(5).max().iloc[-1]; sup_val = dfc['low'].rolling(5).min().iloc[-1]
+    diff = (ltp - last['close']) if ltp else 0
+    top_break = (ltp > dfc['high'].iloc[-4:-1].max()) if ltp else False
+    # Time Filter - 9:15-9:30 aur 3:15 ke baad NO TRADE
+    now = datetime.now(); mins_now = now.hour*60 + now.minute
+    if 555 <= mins_now <= 570 or mins_now >= 915:
+        return f"💤 {0}/6 WAIT - TIME", f"9:30 se pehle / 3:15 ke baad NO TRADE", res_val, sup_val, 0, diff, vwap
+    # 26000 Resistance - Nifty ke liye
+    if ltp and 25950 <= ltp <= 26050:
+        return f"💤 WAIT - 26000 Resistance", f"LTP {ltp:.1f} Resistance pe hai - Skip", res_val, sup_val, 0, diff, vwap
+    # OI Trap
     if oi_data:
         ce_chg=oi_data.get('ce_chg',0); pe_chg=oi_data.get('pe_chg',0)
-        if ce_chg < -500000 and top_break: return f"🔴 MINUS OI TRAP", f"SL HUNT! CE OI {ce_chg/100000:.1f}L MINUS", res_val, sup_val, score, diff
-        if pe_chg < -500000 and ltp and ltp < sup_val*1.002: return f"🟢 MINUS OI BULL", f"BULL REVERSAL! PE OI {pe_chg/100000:.1f}L MINUS", res_val, sup_val, score, diff
-    if e9>e21 and diff < -15: return f"⚠️ {score}/5 TRAP", f"FAKE BUY! LIVE {diff:+.1f} gir raha", res_val, sup_val, score, diff
-    if score>=4: return f"🔥 {score}/5 FIRE BUY", f"BUY OK | TGT {(ltp if ltp else last['close'])+atr_val*1.5:.1f}", res_val, sup_val, score, diff
-    elif score>=2 and top_break: return f"⚡ {score}/5 SCALP BUY", f"SCALP FAST", res_val, sup_val, score, diff
-    elif e9<e21: return f"🔻 {score}/5 SELL", f"SELL Trend", res_val, sup_val, score, diff
-    else: return f"💤 {score}/5 WAIT", f"Sideways RSI {rsi_val:.1f}", res_val, sup_val, score, diff
+        if ce_chg < -500000 and top_break: return f"🔴 MINUS OI TRAP", f"SL HUNT! CE OI {ce_chg/100000:.1f}L MINUS", res_val, sup_val, 0, diff, vwap
+        if pe_chg < -500000 and ltp and ltp < sup_val*1.002: return f"🟢 MINUS OI BULL", f"BULL REVERSAL! PE OI {pe_chg/100000:.1f}L MINUS", res_val, sup_val, 0, diff, vwap
+    # Score - 6 me se
+    # 1. EMA Order, 2. LTP > EMA9, 3. RSI 52-68, 4. LTP > VWAP, 5. Vol Spike 1.5+, 6. Top Break
+    score = 0
+    if e9 > e21 > e50: score += 1
+    if ltp and ltp > e9: score += 1
+    if 52 <= rsi_val <= 68: score += 1
+    if ltp and ltp > vwap: score += 1
+    if vol_spike >= 1.5: score += 1
+    if top_break: score += 1
+    pcr = oi_data.get('pcr', 1) if oi_data else 1
+    # PERFECT SIGNAL - 5/6 + PCR
+    if score >= 5 and pcr > 1:
+        return f"🔥 {score}/6 FIRE BUY", f"BUY OK | RSI {rsi_val:.0f} | VWAP {vwap:.1f} | Vol {vol_spike:.1f}x | TGT {(ltp if ltp else last['close'])+atr_val*1.5:.1f}", res_val, sup_val, score, diff, vwap
+    elif score >= 3 and top_break:
+        return f"⚡ {score}/6 SCALP BUY", f"SCALP FAST | RSI {rsi_val:.0f} | Vol {vol_spike:.1f}x", res_val, sup_val, score, diff, vwap
+    elif e9 < e21:
+        return f"🔻 {score}/6 SELL", f"SELL Trend | RSI {rsi_val:.0f}", res_val, sup_val, score, diff, vwap
+    else:
+        return f"💤 {score}/6 WAIT", f"Sideways RSI {rsi_val:.1f} | Vol {vol_spike:.1f}x | VWAP {vwap:.1f}", res_val, sup_val, score, diff, vwap
 
 def check_torture(symbol, ltp):
     now = datetime.now()
@@ -205,8 +229,7 @@ def check_torture(symbol, ltp):
     return False, 0
 
 SYMBOLS = {"NIFTY 50": "NSE_INDEX|Nifty 50","BANKNIFTY": "NSE_INDEX|Nifty Bank","FINNIFTY": "NSE_INDEX|Nifty Fin Service","SENSEX": "BSE_INDEX|SENSEX","MIDCAP 100": "NSE_INDEX|Nifty Midcap 100","RELIANCE": "NSE_EQ|INE002A01018","HDFCBANK": "NSE_EQ|INE040A01034","ICICIBANK": "NSE_EQ|INE090A01021","TCS": "NSE_EQ|INE467B01029","INFY": "NSE_EQ|INE009A01021","SBIN": "NSE_EQ|INE062A01020","BHARTIARTL": "NSE_EQ|INE397D01024","ITC": "NSE_EQ|INE154A01025","LT": "NSE_EQ|INE018A01030","BAJFINANCE": "NSE_EQ|INE296A01024"}
-
-st.subheader("📊 OI LIVE METER - V18")
+st.subheader("📊 OI LIVE METER - V19")
 oi_info = get_option_chain_oi("NSE_INDEX|Nifty 50")
 if oi_info:
     c1,c2,c3,c4,c5 = st.columns(5)
@@ -223,7 +246,7 @@ if oi_info:
     with col2:
         if oi_info['minus_pe']: st.success(f"🟢 PE MINUS: {', '.join(oi_info['minus_pe'][:4])}")
 
-with st.expander("🧮 Auto Average Calculator - V18"):
+with st.expander("🧮 Auto Average Calculator - V19"):
     c1,c2,c3 = st.columns(3)
     with c1: qty = st.number_input("Quantity", min_value=1, value=15)
     with c2: price = st.number_input("Entry Price", min_value=0.0, value=0.0)
@@ -243,7 +266,7 @@ cols = st.columns(3)
 beep_triggered=False; torture_alerts = []
 for i, (name, key) in enumerate(SYMBOLS.items()):
     df = get_candles(key, tf); ltp = get_ltp(key)
-    df15 = df if tf == "15minute" else get_candles(key, "15minute")
+    df15 = get_candles(key, "15minute")
     with cols[i % 3]:
         st.subheader(name)
         if df is not None and ltp:
@@ -251,36 +274,34 @@ for i, (name, key) in enumerate(SYMBOLS.items()):
             if is_torture:
                 torture_alerts.append(f"{name} {mins}min"); st.warning(f"😫 TORTURE {mins}min - Range me atka!")
                 if beep_on and not beep_triggered: play_beep("TORTURE"); beep_triggered=True
-            sig, reason, res, sup, score, diff = get_signal(df, ltp, oi_info)
+            sig, reason, res, sup, score, diff, vwap = get_signal_v19(df, ltp, oi_info)
             st.metric(f"{name} LIVE", f"{ltp:.2f}", f"{diff:+.2f}")
-            if "TRAP" in sig: st.error(f"{sig} - {reason}"); 
+            st.caption(f"VWAP: {vwap:.1f} | Res: {res:.1f} | Sup: {sup:.1f}")
+            if "TRAP" in sig: st.error(f"{sig} - {reason}")
             elif "FIRE" in sig: st.success(f"{sig} - {reason}")
             elif "SCALP" in sig: st.info(f"{sig} - {reason}")
             elif "SELL" in sig: st.error(f"{sig} - {reason}")
             else: st.warning(f"{sig} - {reason}")
-            st.caption(f"Res: {res:.1f} | Sup: {sup:.1f}")
 
-            (b1, b1_txt), (b2, b2_txt), (b3, b3_txt) = get_3batti(df, df15, ltp)
-            st.markdown("**🚦 3 Batti Checklist - Trap ya Asli?**")
+            (b1, b1_txt), (b2, b2_txt), (b3, b3_txt) = get_3batti_5min(df, df15, ltp)
+            st.markdown(f"**🚦 3 Batti Checklist - {tf} + 15min Band**")
             c_b1, c_b2, c_b3 = st.columns(3)
-            c_b1.markdown(f"{'🟢' if b1 else '🔴'} **Upar Uth?**")
-            c_b1.caption(b1_txt)
-            c_b2.markdown(f"{'🟢' if b2 else '🔴'} **Low Bacha?**")
-            c_b2.caption(b2_txt)
-            c_b3.markdown(f"{'🟢' if b3 else '🔴'} **15min Hari?**")
-            c_b3.caption(b3_txt)
-            if b1 and b2 and b3:
-                st.success("✅ TEENO GREEN - ENTRY LE LE")
+            c_b1.markdown(f"{'🟢' if b1 else '🔴'} **Upar Uth?**"); c_b1.caption(b1_txt)
+            c_b2.markdown(f"{'🟢' if b2 else '🔴'} **Low Bacha?**"); c_b2.caption(b2_txt)
+            c_b3.markdown(f"{'🟢' if b3 else '🔴'} **15min Hari?**"); c_b3.caption(b3_txt)
+            # FINAL ENTRY - Dono ek saath chahiye
+            if b1 and b2 and b3 and "FIRE" in sig:
+                st.success("✅ PERFECT ENTRY - 3 Batti + FIRE Dono GREEN")
                 if beep_on and not beep_triggered: play_beep("FIRE"); beep_triggered=True
+            elif b1 and b2 and b3:
+                st.warning("⚠️ 3 Batti GREEN, par FIRE nahi - WAIT KAR")
             else:
                 st.error(f"❌ NO ENTRY - {3 - sum([b1,b2,b3])} Batti RED hai - WAIT KAR")
 
-            # ============ PASTE 2 - SWEEP BOX - 3 BATTI KE NEECHE ============
             sweep_txt, sweep_detail, sweep_color = check_liquidity_sweep(df, ltp)
-            st.markdown("**💧 Liquidity Sweep - Nifty Wala**")
+            st.markdown("**💧 Liquidity Sweep**")
             if sweep_color == "green":
                 st.success(f"🟢 {sweep_txt} - {sweep_detail}")
-                if beep_on and not beep_triggered: play_beep("FIRE"); beep_triggered=True
             elif sweep_color == "red":
                 st.error(f"🔴 {sweep_txt} - {sweep_detail}")
                 if beep_on and not beep_triggered: play_beep("TRAP"); beep_triggered=True
@@ -288,7 +309,6 @@ for i, (name, key) in enumerate(SYMBOLS.items()):
                 st.warning(f"🟡 {sweep_txt} - {sweep_detail}")
             else:
                 st.info(f"⚪ {sweep_txt} - {sweep_detail}")
-            # ============ SWEEP KHATAM ============
 
 if torture_alerts: st.error(f"🚨 TORTURE ALERT: {', '.join(torture_alerts)}")
 st.divider()
@@ -299,6 +319,4 @@ with c2:
     if st.button("🔄 Refresh Now"): st.rerun()
 with c3:
     if st.button("🗑️ Clear Torture History"): st.session_state.price_history = {}; st.success("Cleared!")
-st.caption(f"Update: {datetime.now().strftime('%H:%M:%S')} | V18 MAKHAN - AutoRefresh {'ON' if auto_refresh else 'OFF'} + 3 Batti + Sweep")
-            # ============ SWEEP - 3 BATTI KE JUST NEECHE ============
-            
+st.caption(f"Update: {datetime.now().strftime('%H:%M:%S')} | V19 MAKHAN - {tf} + 3 Batti + RSI + VWAP + Volume + OI")
