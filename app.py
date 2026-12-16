@@ -99,6 +99,28 @@ def check_liquidity_sweep(df, ltp):
         return "NO SWEEP", f"Upar {prev_high:.1f} | Neeche {prev_low:.1f} | LTP {ltp:.1f}", "grey"
     except:
         return "NO SWEEP", "Wait Karo", "grey"
+# --- RANGE BOARD - Sideways ke beech me NO TRADE ---
+def get_range_status(df, ltp):
+    if df is None or len(df) < 12 or not ltp:
+        return "RANGE NAHI", "Data kam hai", "grey", 0, 0
+    try:
+        # Pichle 12 candle = 1 ghanta (5min x 12)
+        last12 = df.iloc[-13:-1]
+        range_high = last12['high'].max()
+        range_low = last12['low'].min()
+        range_size = range_high - range_low
+        # Agar 1 ghante me Range 40 Point se kam hai to Sideways hai
+        if range_size <= 40:
+            mid = (range_high + range_low) / 2
+            # Beech me hai ya kinare pe?
+            if range_low + range_size*0.25 < ltp < range_high - range_size*0.25:
+                return "RANGE BEECH ME", f"⛔ BEECH ME HAI - NO TRADE | Range {range_low:.1f} - {range_high:.1f} | Beech {mid:.1f} | Upar {range_high:.1f} todne de ya Neeche {range_low:.1f} todne de", "red", range_high, range_low
+            else:
+                return "RANGE KINARE PE", f"Kinare pe hai | Range {range_low:.1f} - {range_high:.1f} | Break ka wait kar", "orange", range_high, range_low
+        else:
+            return "NO RANGE", f"Range bada hai {range_size:.1f} Point - Market chal rahi hai", "grey", range_high, range_low
+    except:
+        return "RANGE NAHI", "Error", "grey", 0, 0
 # PART 2 - SETUP + API + SIGNAL
 try:
     from streamlit_autorefresh import st_autorefresh
@@ -363,6 +385,15 @@ for i, (name, key) in enumerate(SYMBOLS.items()):
                 st.info(f"⚪ {sm_txt} - {sm_detail}")
             st.caption(f"OB: {ob_txt}")
             st.caption(f"FVG: {fvg_txt}")
+            # --- V20 RANGE BOARD ---
+            range_txt, range_detail, range_color, r_high, r_low = get_range_status(df, ltp)
+            st.markdown("**📦 RANGE BOARD - V20**")
+            if range_color == "red":
+                st.error(f"⛔ {range_txt} - {range_detail}")
+            elif range_color == "orange":
+                st.warning(f"🟡 {range_txt} - {range_detail}")
+            else:
+                st.info(f"⚪ {range_txt} - {range_detail}")
             if b1 and b2 and b3 and "FIRE" in sig and sm_txt == "SMART BUY":
                 st.success("✅ PERFECT ENTRY - 3 Batti + FIRE + SMART BUY")
                 if beep_on and not beep_triggered: play_beep("FIRE"); beep_triggered=True
