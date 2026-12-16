@@ -109,8 +109,9 @@ def get_range_status(df, ltp):
         range_high = last12['high'].max()
         range_low = last12['low'].min()
         range_size = range_high - range_low
-        # Agar 1 ghante me Range 40 Point se kam hai to Sideways hai
-        if range_size <= 40:
+        # Agar 1 ghante me Range LTP ka 0.15% se kam hai to Sideways hai
+        # NIFTY ke liye ~38 Point, BANKNIFTY ke liye ~95 Point, SENSEX ke liye ~125 Point - sabke liye apne hisaab se
+        if range_size <= (ltp * 0.0015):
             mid = (range_high + range_low) / 2
             # Beech me hai ya kinare pe?
             if range_low + range_size*0.25 < ltp < range_high - range_size*0.25:
