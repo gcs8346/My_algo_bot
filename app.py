@@ -197,18 +197,38 @@ def get_candles(k, timeframe):
         return None
     except: return None
 
-# --- NAYA FUNCTION YAHAN DALA HAI - ADVANCE / DECLINE ---
+# --- FIXED: ADVANCE / DECLINE - Upstox se, NSE Block nahi karega ---
 def get_advance_decline():
     try:
-        s = requests.Session()
-        s.headers.update({'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json'})
-        s.get("https://www.nseindia.com", timeout=10)
-        url = "https://www.nseindia.com/api/equity-stockIndices?index=NIFTY%2050"
-        r = s.get(url, timeout=10).json()
-        data = r.get('data', [])
-        adv = sum(1 for x in data if x.get('pChange', 0) > 0)
-        dec = sum(1 for x in data if x.get('pChange', 0) < 0)
-        return {"adv": adv, "dec": dec, "total": len(data)}
+        # Nifty 50 ke Top Share - Inse hi pata chal jayega Market kis side hai
+        # RELIANCE, HDFC, INFY, TCS, ICICI, SBIN, etc. - 12 bade share
+        # Inke upar/neeche se hi ADV/DEC ka andaaza lag jayega
+        test_keys = [
+            "NSE_EQ|RELIANCE", "NSE_EQ|HDFCBANK", "NSE_EQ|INFY",
+            "NSE_EQ|TCS", "NSE_EQ|ICICIBANK", "NSE_EQ|SBIN",
+            "NSE_EQ|BHARTIARTL", "NSE_EQ|ITC", "NSE_EQ|LT",
+            "NSE_EQ|TITAN", "NSE_EQ|AXISBANK", "NSE_EQ|KOTAKBANK"
+        ]
+        adv, dec = 0, 0
+        for k in test_keys:
+            try:
+                enc = urllib.parse.quote(k, safe='')
+                url = f"https://api.upstox.com/v2/market-quote/quotes?instrument_key={enc}"
+                r = requests.get(url, headers=headers, timeout=5).json()
+                d = r.get('data', {}).get(k, {})
+                # LTP vs Prev Close
+                ltp = d.get('last_price', 0)
+                prev = d.get('prev_close_price', 0) or d.get('close_price', 0)
+                if ltp and prev:
+                    if ltp > prev: adv += 1
+                    elif ltp < prev: dec += 1
+            except: pass
+        # 12 share ko 50 ke hisab se badha do
+        if adv + dec > 0:
+            adv50 = int(adv / 12 * 50)
+            dec50 = int(dec / 12 * 50)
+            return {"adv": adv50, "dec": dec50, "total": 50, "sample": f"{adv}/{dec} (12 bade share se)"}
+        return {"adv": 0, "dec": 0, "total": 0}
     except:
         return {"adv": 0, "dec": 0, "total": 0}
 
@@ -261,6 +281,12 @@ def get_3batti_5min(df, df15, ltp):
         b3, b3_txt = False, "15min Data nahi"
     return (b1, b1_txt), (b2, b2_txt), (b3, b3_txt)
 # PART 3 - SIGNAL + UI
+# Nayi - Market band hai to PCR -- dikhayega, Nakli 1.00 nahi:
+    pcr = oi_data.get('pcr', 0) if oi_data else 0
+    if pcr == 0:
+        pcr_txt = "PCR -- (Market Band)"
+    else:
+        pcr_txt = oi_data.get('pcr_txt', f"PCR {pcr:.2f}")
 def get_signal_v19(df, ltp, oi_data, ad_data=None):
     if df is None or len(df) < 10: return "💤 WAIT", "Data kam hai", 0, 0, 0, 0, 0
     dfc = df.iloc[:-1].copy()
