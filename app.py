@@ -1,5 +1,4 @@
 # PART 1 - TOPU V20 SMART MONEY
-# pip install streamlit-autorefresh
 import streamlit as st
 import pandas as pd
 import requests
@@ -9,7 +8,6 @@ import streamlit.components.v1 as components
 
 st.set_page_config(page_title="Topu V20 SMART MONEY", layout="wide")
 
-# --- SMART MONEY - ORDER BLOCK ---
 def get_order_block(df):
     if df is None or len(df) < 10:
         return None, "OB nahi mila", "grey"
@@ -30,7 +28,6 @@ def get_order_block(df):
     except:
         return None, "OB Error", "grey"
 
-# --- SMART MONEY - FVG ---
 def get_fvg(df):
     if df is None or len(df) < 5:
         return None, "FVG nahi", "grey"
@@ -47,7 +44,6 @@ def get_fvg(df):
     except:
         return None, "FVG Error", "grey"
 
-# --- SMART MONEY DIRECTION ---
 def get_smart_money(df, ltp, ob_zone, ob_color, fvg_zone, fvg_color, sweep_txt):
     bull_points = 0
     bear_points = 0
@@ -80,7 +76,6 @@ def get_smart_money(df, ltp, ob_zone, ob_color, fvg_zone, fvg_color, sweep_txt):
         return "SMART SELL", f"Bade log SELL me | {' + '.join(reasons)}", "red"
     return "SMART WAIT", f"Smart Money saaf nahi - {' + '.join(reasons) if reasons else 'Koi confluence nahi'}", "grey"
 
-# --- LIQUIDITY SWEEP ---
 def check_liquidity_sweep(df, ltp):
     if df is None or len(df) < 5 or not ltp:
         return "NO SWEEP", "Wait Karo - Data kam hai", "grey"
@@ -99,30 +94,11 @@ def check_liquidity_sweep(df, ltp):
         return "NO SWEEP", f"Upar {prev_high:.1f} | Neeche {prev_low:.1f} | LTP {ltp:.1f}", "grey"
     except:
         return "NO SWEEP", "Wait Karo", "grey"
-# --- RANGE BOARD - Sideways ke beech me NO TRADE ---
+
 def get_range_status(df, ltp):
     if df is None or len(df) < 12 or not ltp:
-        return "RANGE NAHI", "Data kam hai", "grey", 0, 0
-    try:
-        # Pichle 12 candle = 1 ghanta (5min x 12)
-        last12 = df.iloc[-13:-1]
-        range_high = last12['high'].max()
-        range_low = last12['low'].min()
-        range_size = range_high - range_low
-        # Agar 1 ghante me Range LTP ka 0.15% se kam hai to Sideways hai
-        # NIFTY ke liye ~38 Point, BANKNIFTY ke liye ~95 Point, SENSEX ke liye ~125 Point - sabke liye apne hisaab se
-        if range_size <= (ltp * 0.0015):
-            mid = (range_high + range_low) / 2
-            # Beech me hai ya kinare pe?
-            if range_low + range_size*0.25 < ltp < range_high - range_size*0.25:
-                return "RANGE BEECH ME", f"⛔ BEECH ME HAI - NO TRADE | Range {range_low:.1f} - {range_high:.1f} | Beech {mid:.1f} | Upar {range_high:.1f} todne de ya Neeche {range_low:.1f} todne de", "red", range_high, range_low
-            else:
-                return "RANGE KINARE PE", f"Kinare pe hai | Range {range_low:.1f} - {range_high:.1f} | Break ka wait kar", "orange", range_high, range_low
-        else:
-            return "NO RANGE", f"Range bada hai {range_size:.1f} Point - Market chal rahi hai", "grey", range_high, range_low
-    except:
-        return "RANGE NAHI", "Error", "grey", 0, 0
-# PART 2 - SETUP + API + SIGNAL
+        return "RANGE NAHI"
+# PART 2 - SETUP + API + SIGNAL KE LIYE DATA
 try:
     from streamlit_autorefresh import st_autorefresh
     auto_refresh = st.sidebar.checkbox("⚡ Auto-Refresh LIVE", value=True)
@@ -149,82 +125,7 @@ if not token:
     st.stop()
 
 headers = {'Authorization': f'Bearer {token}', 'Accept': 'application/json'}
-#Prev Close
-                ltp = d.get('last_price', 0)
-                prev = d.get('prev_close_price', 0) or d.get('close_price', 0)
-                if ltp and prev:
-                    if ltp > prev: adv += 1
-                    elif ltp < prev: dec += 1
-            except: pass
-        # 12 share ko 50 ke hisab se badha do
-        if adv + dec > 0:
-            adv50 = int(adv / 12 * 50)
-            dec50 = int(dec / 12 * 50)
-            return {"adv": adv50, "dec": dec50, "total": 50, "sample": f"{adv}/{dec} (12 bade share se)"}
-        return {"adv": 0, "dec": 0, "total": 0}
-    except:
-        return {"adv": 0, "dec": 0, "total": 0}
 
-def get_option_chain_oi(underlying="NSE_INDEX|Nifty 50"):
-    try:
-        enc = urllib.parse.quote(underlying, safe='')
-        url = f"https://api.upstox.com/v2/option/chain?instrument_key={enc}"
-        r = requests.get(url, headers=headers, timeout=15).json()
-        data = r.get('data', [])
-        if not data: return None
-        spot = get_ltp(underlying) or 0
-        atm = round(spot/50)*50 if spot else 0
-        minus_ce, minus_pe = [], []
-        total_ce_oi, total_pe_oi, total_ce_chg, total_pe_chg = 0,0,0,0
-        for item in data:
-            strike = item.get('strike_price', 0)
-            if atm and abs(strike - atm) > 500: continue
-            ce = item.get('call_options', {}); pe = item.get('put_options', {})
-            ce_chg = ce.get('oi_change', 0) or ce.get('change_oi', 0)
-            pe_chg = pe.get('oi_change', 0) or pe.get('change_oi', 0)
-            total_ce_oi+=ce.get('oi',0); total_pe_oi+=pe.get('oi',0)
-            total_ce_chg+=ce_chg; total_pe_chg+=pe_chg
-            if ce_chg < -100000: minus_ce.append(f"{strike}CE {ce_chg/100000:.1f}L")
-            if pe_chg < -100000: minus_pe.append(f"{strike}PE {pe_chg/100000:.1f}L")
-        pcr = total_pe_oi / total_ce_oi if total_ce_oi>0 else 0
-        # --- NAYA: PCR KA COLOUR ---
-        if pcr >= 1.10: pcr_txt = f"PCR {pcr:.2f} 🟢 CALL POSITIVE"
-        elif pcr <= 0.90: pcr_txt = f"PCR {pcr:.2f} 🔴 PUT POSITIVE"
-        else: pcr_txt = f"PCR {pcr:.2f} 🟡 CONFUSED / DOJI"
-        return {"pcr": pcr, "pcr_txt": pcr_txt, "ce_chg": total_ce_chg, "pe_chg": total_pe_chg, "minus_ce": minus_ce, "minus_pe": minus_pe, "atm": atm, "total_ce": total_ce_oi, "total_pe": total_pe_oi}
-    except: return None
-
-def get_3batti_5min(df, df15, ltp):
-    if df is None or len(df) < 6:
-        return (False,"Data kam"), (False,"Data kam"), (False,"Data kam")
-    c1 = df.iloc[-4]; c2 = df.iloc[-3]; c3 = df.iloc[-2]
-    b1 = (c1['close'] < c2['close'] < c3['close']) and (c1['close'] > c1['open'] and c2['close'] > c2['open'] and c3['close'] > c3['open'])
-    b1_txt = f"3 Band Hari: {c1['close']:.1f} < {c2['close']:.1f} < {c3['close']:.1f}" if b1 else f"3 Batti fail - {c3['close']:.1f}"
-    prev_low = df['low'].iloc[-12:-2].min()
-    body = abs(c3['close'] - c3['open'])
-    total_range = c3['high'] - c3['low'] if c3['high'] > c3['low'] else 1
-    body_pct = body / total_range * 100
-    b2 = (c3['low'] >= prev_low) and (body_pct >= 60)
-    b2_txt = f"Low Bacha {c3['low']:.1f} >= {prev_low:.1f} | Body {body_pct:.0f}%" if b2 else f"Low Toota / Wick Lambi - Body {body_pct:.0f}%"
-    if df15 is not None and len(df15) >= 3:
-        last15 = df15.iloc[-2]
-        b3 = last15['close'] > last15['open']
-        b3_txt = f"15min Band Hari {last15['close']:.1f}" if b3 else f"15min Band Laal {last15['close']:.1f}"
-    else:
-        b3, b3_txt = False, "15min Data nahi"
-    return (b1, b1_txt), (b2, b2_txt), (b3, b3_txt)
-# PART 3 - SIGNAL + UI
-# Nayi - Market band hai to PCR -- dikhayega, Nakli 1.00 nahi:
-    pcr = oi_data.get('pcr', 0) if oi_data else 0
-    if pcr == 0:
-        pcr_txt = "PCR -- (Market Band)"
-    else:
-        pcr_txt = oi_data.get('pcr_txt', f"PCR {pcr:.2f}")
-def get_signal_v19(df, ltp, oi_data, ad_data=None):
-    if df is None or len(df) < 10: return "💤 WAIT", "Data kam hai", 0, 0, 0, 0, 0
-    dfc = df.iloc[:-1].copy()
-    dfc['typ'] = (dfc['high'] + dfc['low'] + dfc['close'])/3
-    dfc['pv'] = dfc['typ'] * dfc['volume']
 def play_beep(t="FIRE"):
     try:
         if "TRAP" in t or "TORTURE" in t:
@@ -273,7 +174,6 @@ def get_candles(k, timeframe):
         return None
     except: return None
 
-# --- FIXED: ADVANCE / DECLINE - Upstox se, NSE Block nahi karega ---
 def get_advance_decline():
     try:
         test_keys = [
@@ -351,7 +251,7 @@ def get_3batti_5min(df, df15, ltp):
     else:
         b3, b3_txt = False, "15min Data nahi"
     return (b1, b1_txt), (b2, b2_txt), (b3, b3_txt)
-# PART 3 - SIGNAL + UI
+# PART 3 - SIGNAL
 def get_signal_v19(df, ltp, oi_data, ad_data=None):
     if df is None or len(df) < 10: return "💤 WAIT", "Data kam hai", 0, 0, 0, 0, 0
     dfc = df.iloc[:-1].copy()
@@ -383,7 +283,6 @@ def get_signal_v19(df, ltp, oi_data, ad_data=None):
         ce_chg=oi_data.get('ce_chg',0); pe_chg=oi_data.get('pe_chg',0)
         if ce_chg < -500000 and top_break: return f"🔴 MINUS OI TRAP", f"SL HUNT! CE OI {ce_chg/100000:.1f}L MINUS", res_val, sup_val, 0, diff, vwap
         if pe_chg < -500000 and ltp and ltp < sup_val*1.002: return f"🟢 MINUS OI BULL", f"BULL REVERSAL! PE OI {pe_chg/100000:.1f}L MINUS", res_val, sup_val, 0, diff, vwap
-    # --- TOTAL DATA BOX ---
     pcr = oi_data.get('pcr', 0) if oi_data else 0
     if pcr == 0:
         pcr_txt = "PCR -- (Market Band)"
@@ -405,120 +304,97 @@ def get_signal_v19(df, ltp, oi_data, ad_data=None):
     elif score >= 3 and top_break:
         return f"⚡ {score}/6 SCALP BUY", f"SCALP FAST | RSI {rsi_val:.0f} | Vol {vol_spike:.1f}x | {data_box}", res_val, sup_val, score, diff, vwap
     elif e9 < e21:
-        return f"🔻 {score}/6 SELL
-def check_torture(symbol, ltp):
-    now = datetime.now()
-    if symbol not in st.session_state.price_history: st.session_state.price_history[symbol] = []
-    st.session_state.price_history[symbol].append((now, ltp))
-    st.session_state.price_history[symbol] = [(t,p) for t,p in st.session_state.price_history[symbol] if (now-t).seconds < 1200]
-    if len(st.session_state.price_history[symbol]) < 3: return False, 0
-    prices = [p for _,p in st.session_state.price_history[symbol]]
-    if max(prices) - min(prices) < (ltp * 0.001):
-        duration = (now - st.session_state.price_history[symbol][0][0]).seconds // 60
-        if duration >= 12: return True, duration
-    return False, 0
+        return f"🔻 {score}/6 SELL", f"SELL Trend | RSI {rsi_val:.0f} | {data_box}", res_val, sup_val, score, diff, vwap
+    else:
+        return f"💤 {score}/6 WAIT", f"Sideways RSI {rsi_val:.1f} | Vol {vol_spike:.1f}x | VWAP {vwap:.1f} | {data_box}", res_val, sup_val, score, diff, vwap
+# PART 4 - SYMBOLS + OI METER + TORTURE + LOOP
+SYMBOLS = {
+    "NIFTY": "NSE_INDEX|Nifty 50",
+    "BANKNIFTY": "NSE_INDEX|Nifty Bank",
+    "RELIANCE": "NSE_EQ|RELIANCE",
+    "HDFCBANK": "NSE_EQ|HDFCBANK",
+    "INFY": "NSE_EQ|INFY",
+    "TCS": "NSE_EQ|TCS",
+    "ICICIBANK": "NSE_EQ|ICICIBANK",
+    "SBIN": "NSE_EQ|SBIN",
+    "BHARTIARTL": "NSE_EQ|BHARTIARTL",
+    "ITC": "NSE_EQ|ITC",
+}
 
-SYMBOLS = {"NIFTY 50": "NSE_INDEX|Nifty 50","BANKNIFTY": "NSE_INDEX|Nifty Bank","FINNIFTY": "NSE_INDEX|Nifty Fin Service","SENSEX": "BSE_INDEX|SENSEX","MIDCAP 100": "NSE_INDEX|Nifty Midcap 100","RELIANCE": "NSE_EQ|INE002A01018","HDFCBANK": "NSE_EQ|INE040A01034","ICICIBANK": "NSE_EQ|INE090A01021","TCS": "NSE_EQ|INE467B01029","INFY": "NSE_EQ|INE009A01021","SBIN": "NSE_EQ|INE062A01020","BHARTIARTL": "NSE_EQ|INE397D01024","ITC": "NSE_EQ|INE154A01025","LT": "NSE_EQ|INE018A01030","BAJFINANCE": "NSE_EQ|INE296A01024"}
-st.subheader("📊 OI LIVE METER - V20")
-oi_info = get_option_chain_oi("NSE_INDEX|Nifty 50")
-if oi_info:
-    c1,c2,c3,c4,c5 = st.columns(5)
-    c1.metric("PCR", f"{oi_info['pcr']:.2f}", delta=f"{'BULL' if oi_info['pcr']>1 else 'BEAR'}")
-    c2.metric("CE OI", f"{oi_info['total_ce']/10000000:.2f}Cr"); c3.metric("PE OI", f"{oi_info['total_pe']/10000000:.2f}Cr")
-    c4.metric("CE Chg", f"{oi_info['ce_chg']/100000:.1f}L", delta_color="inverse"); c5.metric("PE Chg", f"{oi_info['pe_chg']/100000:.1f}L")
-    total = oi_info['total_ce'] + oi_info['total_pe']
-    if total>0:
-        pe_pct = oi_info['total_pe']/total*100; ce_pct = oi_info['total_ce']/total*100
-        st.progress(int(pe_pct), text=f"PE OI {pe_pct:.1f}% | CE OI {ce_pct:.1f}% | PCR {oi_info['pcr']:.2f}")
-    col1, col2 = st.columns(2)
-    with col1:
-        if oi_info['minus_ce']: st.error(f"🔴 CE MINUS: {', '.join(oi_info['minus_ce'][:4])}")
-    with col2:
-        if oi_info['minus_pe']: st.success(f"🟢 PE MINUS: {', '.join(oi_info['minus_pe'][:4])}")
+sel = st.sidebar.selectbox("Symbol Chun", list(SYMBOLS.keys()), index=0)
+sym_key = SYMBOLS[sel]
+is_nifty = sel in ["NIFTY", "BANKNIFTY"]
 
-with st.expander("🧮 Auto Average Calculator - V20"):
-    c1,c2,c3 = st.columns(3)
-    with c1: qty = st.number_input("Quantity", min_value=1, value=15)
-    with c2: price = st.number_input("Entry Price", min_value=0.0, value=0.0)
-    with c3:
-        if st.button("Add Entry"):
-            if price>0: st.session_state.avg_entries.append((qty, price))
-    if st.session_state.avg_entries:
-        df_avg = pd.DataFrame(st.session_state.avg_entries, columns=['Qty','Price'])
-        df_avg['Total'] = df_avg['Qty']*df_avg['Price']
-        total_qty = df_avg['Qty'].sum()
-        avg_price = df_avg['Total'].sum()/total_qty if total_qty>0 else 0
-        st.dataframe(df_avg, use_container_width=True)
-        st.metric("Average Price", f"{avg_price:.2f}", f"Total Qty {total_qty}")
-        if st.button("Clear All"): st.session_state.avg_entries = []
+ltp = get_ltp(sym_key)
+if not ltp:
+    st.error("LTP nahi aaya - Token check kar / Market band hai")
+    st.stop()
 
-cols = st.columns(3)
-beep_triggered=False; torture_alerts = []
-for i, (name, key) in enumerate(SYMBOLS.items()):
-    df = get_candles(key, tf); ltp = get_ltp(key)
-    df15 = get_candles(key, "15minute")
-    with cols[i % 3]:
-        st.subheader(name)
-        if df is not None and ltp:
-            is_torture, mins = check_torture(name, ltp)
-            if is_torture:
-                torture_alerts.append(f"{name} {mins}min"); st.warning(f"😫 TORTURE {mins}min - Range me atka!")
-                if beep_on and not beep_triggered: play_beep("TORTURE"); beep_triggered=True
-            sig, reason, res, sup, score, diff, vwap = get_signal_v19(df, ltp, oi_info)
-            st.metric(f"{name} LIVE", f"{ltp:.2f}", f"{diff:+.2f}")
-            st.caption(f"VWAP: {vwap:.1f} | Res: {res:.1f} | Sup: {sup:.1f}")
-            if "TRAP" in sig: st.error(f"{sig} - {reason}")
-            elif "FIRE" in sig: st.success(f"{sig} - {reason}")
-            elif "SCALP" in sig: st.info(f"{sig} - {reason}")
-            elif "SELL" in sig: st.error(f"{sig} - {reason}")
-            else: st.warning(f"{sig} - {reason}")
-            (b1, b1_txt), (b2, b2_txt), (b3, b3_txt) = get_3batti_5min(df, df15, ltp)
-            st.markdown(f"**🚦 3 Batti Checklist - {tf} + 15min Band**")
-            c_b1, c_b2, c_b3 = st.columns(3)
-            c_b1.markdown(f"{'🟢' if b1 else '🔴'} **Upar Uth?**"); c_b1.caption(b1_txt)
-            c_b2.markdown(f"{'🟢' if b2 else '🔴'} **Low Bacha?**"); c_b2.caption(b2_txt)
-            c_b3.markdown(f"{'🟢' if b3 else '🔴'} **15min Hari?**"); c_b3.caption(b3_txt)
-            sweep_txt, sweep_detail, sweep_color = check_liquidity_sweep(df, ltp)
-            st.markdown("**💧 Liquidity Sweep**")
-            if sweep_color == "green":
-                st.success(f"🟢 {sweep_txt} - {sweep_detail}")
-            elif sweep_color == "red":
-                st.error(f"🔴 {sweep_txt} - {sweep_detail}")
-                if beep_on and not beep_triggered: play_beep("TRAP"); beep_triggered=True
-            elif sweep_color == "orange":
-                st.warning(f"🟡 {sweep_txt} - {sweep_detail}")
-            else:
-                st.info(f"⚪ {sweep_txt} - {sweep_detail}")
-            ob_zone, ob_txt, ob_color = get_order_block(df)
-            fvg_zone, fvg_txt, fvg_color = get_fvg(df)
-            sm_txt, sm_detail, sm_color = get_smart_money(df, ltp, ob_zone, ob_color, fvg_zone, fvg_color, sweep_txt)
-            st.markdown("**🧠 SMART MONEY - V20**")
-            if sm_color == "green":
-                st.success(f"🟢 {sm_txt} - {sm_detail}")
-            elif sm_color == "red":
-                st.error(f"🔴 {sm_txt} - {sm_detail}")
-            else:
-                st.info(f"⚪ {sm_txt} - {sm_detail}")
-            st.caption(f"OB: {ob_txt}")
-            st.caption(f"FVG: {fvg_txt}")
-            # --- V20 RANGE BOARD ---
-            range_txt, range_detail, range_color, r_high, r_low = get_range_status(df, ltp)
-            st.markdown("**📦 RANGE BOARD - V20**")
-            if range_color == "red":
-                st.error(f"⛔ {range_txt} - {range_detail}")
-            elif range_color == "orange":
-                st.warning(f"🟡 {range_txt} - {range_detail}")
-            else:
-                st.info(f"⚪ {range_txt} - {range_detail}")
-            if b1 and b2 and b3 and "FIRE" in sig and sm_txt == "SMART BUY":
-                st.success("✅ PERFECT ENTRY - 3 Batti + FIRE + SMART BUY")
-                if beep_on and not beep_triggered: play_beep("FIRE"); beep_triggered=True
-            elif b1 and b2 and b3 and "FIRE" in sig and sm_txt != "SMART BUY":
-                st.warning("⚠️ 3 Batti + FIRE GREEN, par SMART MONEY ne mana kiya - WAIT KAR")
-            elif b1 and b2 and b3:
-                st.warning("⚠️ 3 Batti GREEN, par FIRE / SMART nahi - WAIT KAR")
-            else:
-                st.error(f"❌ NO ENTRY - {3 - sum([b1,b2,b3])} Batti RED hai - WAIT KAR")
+df = get_candles(sym_key, tf)
+df15 = get_candles(sym_key, "15minute") if tf != "15minute" else df
+if df is None or len(df) < 10:
+    st.error("Candles nahi aaye - Token / Timeframe check kar")
+    st.stop()
+
+ad_data = get_advance_decline()
+oi_data = get_option_chain_oi("NSE_INDEX|Nifty 50") if is_nifty else get_option_chain_oi("NSE_INDEX|Nifty Bank" if sel == "BANKNIFTY" else "NSE_INDEX|Nifty 50")
+
+if oi_data:
+    st.subheader(f"📊 OI METER - NIFTY ATM {oi_data.get('atm',0)}")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("PCR", f"{oi_data.get('pcr',0):.2f}", oi_data.get('pcr_txt',''))
+    c2.metric("CE OI Change", f"{oi_data.get('ce_chg',0)/100000:.1f}L")
+    c3.metric("PE OI Change", f"{oi_data.get('pe_chg',0)/100000:.1f}L")
+    c4.metric("ADV / DEC", f"{ad_data.get('adv',0)} / {ad_data.get('dec',0)}", f"Total {ad_data.get('total',0)}")
+    if oi_data.get('minus_ce'):
+        st.error(f"🔴 CE MINUS: {', '.join(oi_data['minus_ce'])}")
+    if oi_data.get('minus_pe'):
+        st.success(f"🟢 PE MINUS: {', '.join(oi_data['minus_pe'])}")
+
+# TORTURE + HISTORY
+now = datetime.now()
+hist = st.session_state.price_history.get(sym_key, [])
+hist.append((now, ltp))
+hist = [(t,p) for t,p in hist if (now-t).total_seconds() < 1800]
+st.session_state.price_history[sym_key] = hist
+torture_alerts = []
+if len(hist) >= 10:
+    prices = [p for _,p in hist]
+    hi, lo = max(prices), min(prices)
+    if hi-lo > 0 and (hi-lo) < ltp*0.0008:
+        torture_alerts.append(f"{sel} 30min se {lo:.1f}-{hi:.1f} me phasa - TORTURE")
+# PART 5 - SMART MONEY + RANGE + ENTRY + CLOSING
+ob_zone, ob_txt, ob_color = get_order_block(df)
+fvg_zone, fvg_txt, fvg_color = get_fvg(df)
+sweep_txt, sweep_detail, sweep_color = check_liquidity_sweep(df, ltp)
+smart_txt, smart_detail, smart_color = get_smart_money(df, ltp, ob_zone, ob_color, fvg_zone, fvg_color, sweep_txt)
+range_txt, range_detail, range_color, range_high, range_low = get_range_status(df, ltp)
+signal, reason, res_val, sup_val, score, diff, vwap = get_signal_v19(df, ltp, oi_data, ad_data)
+b1, b2, b3 = get_3batti_5min(df, df15, ltp)
+
+st.subheader(f"{sel} - LTP {ltp:.2f} | {signal}")
+st.write(reason)
+st.write(f"**SMART MONEY:** {smart_txt} - {smart_detail}")
+st.write(f"**OB:** {ob_txt} | **FVG:** {fvg_txt}")
+st.write(f"**SWEEP:** {sweep_txt} - {sweep_detail}")
+st.write(f"**RANGE:** {range_txt} - {range_detail}")
+st.write(f"**VWAP:** {vwap:.1f} | **Res:** {res_val:.1f} | **Sup:** {sup_val:.1f} | **Diff:** {diff:.1f}")
+
+st.subheader("🟢🟡🔴 3 Batti - 5min")
+cc1, cc2, cc3 = st.columns(3)
+cc1.success(f"BATTI 1: {b1[1]}") if b1[0] else cc1.error(f"BATTI 1: {b1[1]}")
+cc2.success(f"BATTI 2: {b2[1]}") if b2[0] else cc2.error(f"BATTI 2: {b2[1]}")
+cc3.success(f"BATTI 3: {b3[1]}") if b3[0] else cc3.error(f"BATTI 3: {b3[1]}")
+
+all_batti = b1[0] and b2[0] and b3[0]
+if all_batti and "FIRE BUY" in signal:
+    st.success("🔥🔥🔥 ALL 3 BATTI + FIRE BUY - FULL ENTRY BANTI HAI!")
+    if beep_on: play_beep("FIRE")
+elif all_batti:
+    st.info("3 Batti ON hai - Signal ka wait kar")
+else:
+    st.warning("3 Batti poori nahi - Jaldi mat kar")
+
 if torture_alerts: st.error(f"🚨 TORTURE ALERT: {', '.join(torture_alerts)}")
 st.divider()
 c1,c2,c3 = st.columns(3)
@@ -529,3 +405,19 @@ with c2:
 with c3:
     if st.button("🗑️ Clear Torture History"): st.session_state.price_history = {}; st.success("Cleared!")
 st.caption(f"Update: {datetime.now().strftime('%H:%M:%S')} | V20 SMART MONEY - {tf} + OB + FVG + Liquidity + 3 Batti")
+
+# AVERAGE CALCULATOR
+st.divider()
+st.subheader("🧮 AVERAGE CALCULATOR")
+with st.form("avg_form"):
+    a1, a2, a3 = st.columns(3)
+    with a1: p1 = st.number_input("Pehli Entry Price", value=0.0)
+    with a2: q1 = st.number_input("Pehli Qty", value=0, step=1)
+    with a3: p2 = st.number_input("Dusri Entry Price", value=0.0)
+    q2 = st.number_input("Dusri Qty", value=0, step=1)
+    add = st.form_submit_button("➕ Add Entry")
+    if add and q1+q2 > 0:
+        total_qty = q1+q2
+        avg = (p1*q1 + p2*q2)/total_qty if total_qty else 0
+        st.success(f"Avg Price: {avg:.2f} | Total Qty: {total_qty} | Total Cost: {p1*q1+p2*q2:.2f}")
+        
