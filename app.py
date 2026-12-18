@@ -3,6 +3,8 @@ import pandas as pd
 import requests
 import urllib.parse
 from datetime import datetime, timedelta
+import pytz
+IST = pytz.timezone('Asia/Kolkata')
 import streamlit.components.v1 as components
 st.markdown("""
 <style>
