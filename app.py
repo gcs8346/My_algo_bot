@@ -4,7 +4,7 @@ import requests
 import urllib.parse
 from datetime import datetime, timedelta
 import streamlit.components.v1 as components
-st."Topu V20 SMART MONEY"
+st.markdown("### Topu V20 SMART MONEY")
 st.set_page_config(page_title="Topu V20 SMART MONEY", layout="wide")
 
 def get_order_block(df):
