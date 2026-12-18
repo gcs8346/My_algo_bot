@@ -397,10 +397,18 @@ st.write(f"**VWAP:** {vwap:.1f} | **Res:** {res_val:.1f} | **Sup:** {sup_val:.1f
 
 st.subheader("🟢🟡🔴 3 Batti - 5min")
 cc1, cc2, cc3 = st.columns(3)
-cc1.success(f"BATTI 1: {b1[1]}") if b1[0] else cc1.error(f"BATTI 1: {b1[1]}")
-cc2.success(f"BATTI 2: {b2[1]}") if b2[0] else cc2.error(f"BATTI 2: {b2[1]}")
-cc3.success(f"BATTI 3: {b3[1]}") if b3[0] else cc3.error(f"BATTI 3: {b3[1]}")
-
+if b1[0]:
+    cc1.success(f"BATTI 1: {b1[1]}")
+else:
+    cc1.error(f"BATTI 1: {b1[1]}")
+if b2[0]:
+    cc2.success(f"BATTI 2: {b2[1]}")
+else:
+    cc2.error(f"BATTI 2: {b2[1]}")
+if b3[0]:
+    cc3.success(f"BATTI 3: {b3[1]}")
+else:
+    cc3.error(f"BATTI 3: {b3[1]}")
 all_batti = b1[0] and b2[0] and b3[0]
 if all_batti and "FIRE BUY" in signal:
     st.success("🔥🔥🔥 ALL 3 BATTI + FIRE BUY - FULL ENTRY BANTI HAI!")
