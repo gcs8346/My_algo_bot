@@ -128,9 +128,7 @@ if 'price_history' not in st.session_state:
     st.session_state.price_history = {}
 if 'avg_entries' not in st.session_state:
     st.session_state.avg_entries = []
-
-st.title("🔥 Topu V20 - SMART MONEY | 5min + OB + FVG + Liquidity + 3 Batti")
-st.sidebar.header("Topu ka Upstox Setup")
+    st.sidebar.header("Topu ka Upstox Setup")
 token = st.sidebar.text_input("Naya Token Daal", type="password")
 tf = st.sidebar.selectbox("Timeframe", ["1minute","3minute","5minute","15minute"], index=2)
 beep_on = st.sidebar.checkbox("🔊 BEEP ON/OFF", value=True)
