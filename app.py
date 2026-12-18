@@ -149,7 +149,7 @@ if not token:
     st.stop()
 
 headers = {'Authorization': f'Bearer {token}', 'Accept': 'application/json'}
- Prev Close
+Prev Close
                 ltp = d.get('last_price', 0)
                 prev = d.get('prev_close_price', 0) or d.get('close_price', 0)
                 if ltp and prev:
