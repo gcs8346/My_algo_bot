@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 import streamlit.components.v1 as components
 st.markdown("### Topu V20 SMART MONEY")
 st.set_page_config(page_title="Topu V20 SMART MONEY", layout="wide")
-
 def get_order_block(df):
     if df is None or len(df) < 10:
         return None, "OB nahi mila", "grey"
@@ -42,7 +41,6 @@ def get_fvg(df):
         return None, "Koi naya FVG nahi - WAIT", "grey"
     except:
         return None, "FVG Error", "grey"
-
 def get_smart_money(df, ltp, ob_zone, ob_color, fvg_zone, fvg_color, sweep_txt):
     bull_points = 0
     bear_points = 0
@@ -206,30 +204,6 @@ def get_advance_decline():
         return {"adv": adv, "dec": dec, "total": 50}
     except:
         return {"adv": 0, "dec": 0, "total": 0}
-#def get_gamma_blast():
-    try:
-        # NIFTY ATM ke paas ke 3 Strike ka OI Change dekh ke Gamma nikalte hai
-        url = "https://api.upstox.com/v2/option/chain?instrument_key=NSE_INDEX|Nifty 50&expiry_date=" + get_next_expiry()
-        r = requests.get(url, headers=headers, timeout=10).json()
-        data = r.get('data', [])
-        # ATM ke paas wala Strike dhoondho
-        ltp = get_ltp("NIFTY")
-        atm = round(ltp / 50) * 50
-        gamma_score = 0
-        for row in data:
-            sp = row.get('strike_price', 0)
-            if abs(sp - atm) <= 100:  # ATM +-100
-                ce_oi = row.get('call_options', {}).get('market_data', {}).get('oi', 0)
-                pe_oi = row.get('put_options', {}).get('market_data', {}).get('oi', 0)
-                gamma_score += (ce_oi + pe_oi)
-        if gamma_score > 2000000:
-            return {"level": "HIGH 🔥", "msg": "BLAST READY - Tez Move Aayega"}
-        elif gamma_score > 1000000:
-            return {"level": "MEDIUM ⚡", "msg": "Move Aa Sakta Hai"}
-        else:
-            return {"level": "LOW 😐", "msg": "Slow Market - Blast Nahi"}
-    except:
-        return {"level": "LOW 😐", "msg": "Data Nahi Mila"}
 
 def get_option_chain_oi(underlying="NSE_INDEX|Nifty 50"):
     try:
