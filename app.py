@@ -339,7 +339,7 @@ if not ltp:
 
 df = get_candles(sym_key, tf)
 df15 = get_candles(sym_key, "15minute") if tf != "15minute" else df
-if df is df None or len(df) < 10:
+if df is None or len(df) < 10:
     # --- CHECK LAGA DIYA ---
     now = datetime.datetime.now()
     is_market_open = (now.weekday() < 5 and ((now.hour == 9 and now.minute >= 15) or (10 <= now.hour < 15) or (now.hour == 15 and now.minute <= 30)))
