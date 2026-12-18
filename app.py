@@ -209,6 +209,30 @@ def get_advance_decline():
         return {"adv": adv, "dec": dec, "total": 50}
     except:
         return {"adv": 0, "dec": 0, "total": 0}
+def get_gamma_blast():
+    try:
+        # NIFTY ATM ke paas ke 3 Strike ka OI Change dekh ke Gamma nikalte hai
+        url = "https://api.upstox.com/v2/option/chain?instrument_key=NSE_INDEX|Nifty 50&expiry_date=" + get_next_expiry()
+        r = requests.get(url, headers=headers, timeout=10).json()
+        data = r.get('data', [])
+        # ATM ke paas wala Strike dhoondho
+        ltp = get_ltp("NIFTY")
+        atm = round(ltp / 50) * 50
+        gamma_score = 0
+        for row in data:
+            sp = row.get('strike_price', 0)
+            if abs(sp - atm) <= 100:  # ATM +-100
+                ce_oi = row.get('call_options', {}).get('market_data', {}).get('oi', 0)
+                pe_oi = row.get('put_options', {}).get('market_data', {}).get('oi', 0)
+                gamma_score += (ce_oi + pe_oi)
+        if gamma_score > 2000000:
+            return {"level": "HIGH 🔥", "msg": "BLAST READY - Tez Move Aayega"}
+        elif gamma_score > 1000000:
+            return {"level": "MEDIUM ⚡", "msg": "Move Aa Sakta Hai"}
+        else:
+            return {"level": "LOW 😐", "msg": "Slow Market - Blast Nahi"}
+    except:
+        return {"level": "LOW 😐", "msg": "Data Nahi Mila"}
 
 def get_option_chain_oi(underlying="NSE_INDEX|Nifty 50"):
     try:
@@ -298,6 +322,11 @@ def get_signal_v19(df, ltp, oi_data, ad_data=None):
     adv = ad_data.get('adv', 0) if ad_data else 0
     dec = ad_data.get('dec', 0) if ad_data else 0
     ad_txt = f"ADV {adv} / DEC {dec} {'🟢' if adv >= 30 else '🔴' if dec >= 30 else '🟡'}"
+    ad_data.get('adv', 0) if ad_data else 0
+    dec = ad_data.get('dec', 0) if ad_data else 0
+    ad_txt = f"ADV {adv} / DEC {dec} {'🟢' if adv >= 30 else '🔴' if dec >= 30 else '🟡'}"
+    g = get_gamma_blast()
+    st.write(f"**GAMMA: {g['level']}** - {g['msg']}")
     data_box = f"{pcr_txt} | {ad_txt}"
     score = 0
     if e9 > e21 > e50: score += 1
