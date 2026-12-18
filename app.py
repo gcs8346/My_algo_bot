@@ -337,7 +337,7 @@ if not ltp:
     st.error("LTP nahi aaya - Token check kar / Market band hai")
     st.stop()
 
- = get_candles(sym_key, tf)
+df = get_candles(sym_key, tf)
 df15 = get_candles(sym_key, "15minute") if tf != "15minute" else df
 if df is df None or len(df) < 10:
     # --- CHECK LAGA DIYA ---
