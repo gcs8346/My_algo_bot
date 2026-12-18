@@ -4,6 +4,14 @@ import requests
 import urllib.parse
 from datetime import datetime, timedelta
 import streamlit.components.v1 as components
+st.markdown("""
+<style>
+    .stApp { background-color: #0E1117; }
+    h1 { color: #FFD700 !important; font-size: 32px !important; }
+    .stSuccess, .stError, .stWarning { border-radius: 12px; font-weight: bold; }
+    div[data-testid="stMetric"] { background-color: #1A1E2E; border-radius: 12px; padding: 10px; }
+</style>
+""", unsafe_allow_html=True)
 st.markdown("### Topu V20 SMART MONEY")
 st.set_page_config(page_title="Topu V20 SMART MONEY", layout="wide")
 def get_order_block(df):
