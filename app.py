@@ -97,7 +97,22 @@ def check_liquidity_sweep(df, ltp):
 
 def get_range_status(df, ltp):
     if df is None or len(df) < 12 or not ltp:
-        return "RANGE NAHI"
+        return "RANGE NAHI", "Data kam hai", "grey", 0, 0
+    try:
+        last12 = df.iloc[-13:-1]
+        range_high = float(last12['high'].max())
+        range_low = float(last12['low'].min())
+        range_size = range_high - range_low
+        if range_size <= (ltp * 0.0015):
+            mid = (range_high + range_low) / 2
+            if range_low + range_size*0.25 < ltp < range_high - range_size*0.25:
+                return "RANGE BEECH ME", f"⛔ BEECH ME HAI - NO TRADE | Range {range_low:.1f} - {range_high:.1f} | Beech {mid:.1f}", "red", range_high, range_low
+            else:
+                return "RANGE KINARE PE", f"Kinare pe hai | Range {range_low:.1f} - {range_high:.1f} | Break ka wait kar", "orange", range_high, range_low
+        else:
+            return "NO RANGE", f"Range bada hai {range_size:.1f} Point - Market chal rahi hai", "grey", range_high, range_low
+    except:
+        return "RANGE NAHI", "Error", "grey", 0, 0
 # PART 2 - SETUP + API + SIGNAL KE LIYE DATA
 try:
     from streamlit_autorefresh import st_autorefresh
