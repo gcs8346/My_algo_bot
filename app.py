@@ -191,15 +191,11 @@ def get_candles(k, timeframe):
 
 def get_advance_decline():
     try:
-        test_keys = [
-            "NSE_EQ|RELIANCE", "NSE_EQ|HDFCBANK", "NSE_EQ|INFY",
-            "NSE_EQ|TCS", "NSE_EQ|ICICIBANK", "NSE_EQ|SBIN",
-            "NSE_EQ|BHARTIARTL", "NSE_EQ|ITC", "NSE_EQ|LT",
-            "NSE_EQ|TITAN", "NSE_EQ|AXISBANK", "NSE_EQ|KOTAKBANK"
-        ]
+        nifty50 = ["RELIANCE","HDFCBANK","INFY","TCS","ICICIBANK","SBIN","BHARTIARTL","ITC","LT","TITAN","AXISBANK","KOTAKBANK","HCLTECH","WIPRO","TECHM","ULTRACEMCO","ASIANPAINT","MARUTI","BAJFINANCE","BAJAJFINSV","NESTLEIND","TATAMOTORS","TATASTEEL","JSWSTEEL","HINDALCO","COALINDIA","ONGC","NTPC","POWERGRID","ADANIENT","ADANIPORTS","GRASIM","DIVISLAB","DRREDDY","CIPLA","SUNPHARMA","BRITANNIA","EICHERMOT","HEROMOTOCO","M&M","HINDUNILVR","APOLLOHOSP","SBILIFE","HDFCLIFE","TATACONSUM","BPCL","INDUSINDBK","SHRIRAMFIN","TRENT","BEL"]
         adv, dec = 0, 0
-        for k in test_keys:
+        for sym in nifty50:
             try:
+                k = f"NSE_EQ|{sym}"
                 enc = urllib.parse.quote(k, safe='')
                 url = f"https://api.upstox.com/v2/market-quote/quotes?instrument_key={enc}"
                 r = requests.get(url, headers=headers, timeout=5).json()
@@ -210,11 +206,7 @@ def get_advance_decline():
                     if ltp > prev: adv += 1
                     elif ltp < prev: dec += 1
             except: pass
-        if adv + dec > 0:
-            adv50 = int(adv / 12 * 50)
-            dec50 = int(dec / 12 * 50)
-            return {"adv": adv50, "dec": dec50, "total": 50}
-        return {"adv": 0, "dec": 0, "total": 0}
+        return {"adv": adv, "dec": dec, "total": 50}
     except:
         return {"adv": 0, "dec": 0, "total": 0}
 
