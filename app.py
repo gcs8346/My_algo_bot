@@ -149,7 +149,6 @@ if not token:
     st.stop()
 
 headers = {'Authorization': f'Bearer {token}', 'Accept': 'application/json'}
-
 def play_beep(t="FIRE"):
     try:
         if "TRAP" in t or "TORTURE" in t:
@@ -198,6 +197,21 @@ def get_candles(k, timeframe):
         return None
     except: return None
 
+# --- NAYA FUNCTION YAHAN DALA HAI - ADVANCE / DECLINE ---
+def get_advance_decline():
+    try:
+        s = requests.Session()
+        s.headers.update({'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json'})
+        s.get("https://www.nseindia.com", timeout=10)
+        url = "https://www.nseindia.com/api/equity-stockIndices?index=NIFTY%2050"
+        r = s.get(url, timeout=10).json()
+        data = r.get('data', [])
+        adv = sum(1 for x in data if x.get('pChange', 0) > 0)
+        dec = sum(1 for x in data if x.get('pChange', 0) < 0)
+        return {"adv": adv, "dec": dec, "total": len(data)}
+    except:
+        return {"adv": 0, "dec": 0, "total": 0}
+
 def get_option_chain_oi(underlying="NSE_INDEX|Nifty 50"):
     try:
         enc = urllib.parse.quote(underlying, safe='')
@@ -220,7 +234,11 @@ def get_option_chain_oi(underlying="NSE_INDEX|Nifty 50"):
             if ce_chg < -100000: minus_ce.append(f"{strike}CE {ce_chg/100000:.1f}L")
             if pe_chg < -100000: minus_pe.append(f"{strike}PE {pe_chg/100000:.1f}L")
         pcr = total_pe_oi / total_ce_oi if total_ce_oi>0 else 0
-        return {"pcr": pcr, "ce_chg": total_ce_chg, "pe_chg": total_pe_chg, "minus_ce": minus_ce, "minus_pe": minus_pe, "atm": atm, "total_ce": total_ce_oi, "total_pe": total_pe_oi}
+        # --- NAYA: PCR KA COLOUR ---
+        if pcr >= 1.10: pcr_txt = f"PCR {pcr:.2f} 🟢 CALL POSITIVE"
+        elif pcr <= 0.90: pcr_txt = f"PCR {pcr:.2f} 🔴 PUT POSITIVE"
+        else: pcr_txt = f"PCR {pcr:.2f} 🟡 CONFUSED / DOJI"
+        return {"pcr": pcr, "pcr_txt": pcr_txt, "ce_chg": total_ce_chg, "pe_chg": total_pe_chg, "minus_ce": minus_ce, "minus_pe": minus_pe, "atm": atm, "total_ce": total_ce_oi, "total_pe": total_pe_oi}
     except: return None
 
 def get_3batti_5min(df, df15, ltp):
@@ -243,7 +261,7 @@ def get_3batti_5min(df, df15, ltp):
         b3, b3_txt = False, "15min Data nahi"
     return (b1, b1_txt), (b2, b2_txt), (b3, b3_txt)
 # PART 3 - SIGNAL + UI
-def get_signal_v19(df, ltp, oi_data):
+def get_signal_v19(df, ltp, oi_data, ad_data=None):
     if df is None or len(df) < 10: return "💤 WAIT", "Data kam hai", 0, 0, 0, 0, 0
     dfc = df.iloc[:-1].copy()
     dfc['typ'] = (dfc['high'] + dfc['low'] + dfc['close'])/3
@@ -274,6 +292,13 @@ def get_signal_v19(df, ltp, oi_data):
         ce_chg=oi_data.get('ce_chg',0); pe_chg=oi_data.get('pe_chg',0)
         if ce_chg < -500000 and top_break: return f"🔴 MINUS OI TRAP", f"SL HUNT! CE OI {ce_chg/100000:.1f}L MINUS", res_val, sup_val, 0, diff, vwap
         if pe_chg < -500000 and ltp and ltp < sup_val*1.002: return f"🟢 MINUS OI BULL", f"BULL REVERSAL! PE OI {pe_chg/100000:.1f}L MINUS", res_val, sup_val, 0, diff, vwap
+    # --- NAYA: TOTAL DATA BOX ---
+    pcr = oi_data.get('pcr', 1) if oi_data else 1
+    pcr_txt = oi_data.get('pcr_txt', f"PCR {pcr:.2f}") if oi_data else f"PCR {pcr:.2f}"
+    adv = ad_data.get('adv', 0) if ad_data else 0
+    dec = ad_data.get('dec', 0) if ad_data else 0
+    ad_txt = f"ADV {adv} / DEC {dec} {'🟢' if adv >= 30 else '🔴' if dec >= 30 else '🟡'}"
+    data_box = f"{pcr_txt} | {ad_txt}"
     score = 0
     if e9 > e21 > e50: score += 1
     if ltp and ltp > e9: score += 1
@@ -283,13 +308,31 @@ def get_signal_v19(df, ltp, oi_data):
     if top_break: score += 1
     pcr = oi_data.get('pcr', 1) if oi_data else 1
     if score >= 5 and pcr > 1:
-        return f"🔥 {score}/6 FIRE BUY", f"BUY OK | RSI {rsi_val:.0f} | VWAP {vwap:.1f} | Vol {vol_spike:.1f}x | TGT {(ltp if ltp else last['close'])+atr_val*1.5:.1f}", res_val, sup_val, score, diff, vwap
+        return f"🔥 {score}/6 FIRE BUY", f"BUY OK | RSI {rsi_val:.0f} | VWAP {vwap:.1f} | Vol {vol_spike:.1f}x | TGT {(ltp if ltp else last['close'])+atr_val*1.5:.1f} | {data_box}", res_val, sup_val, score, diff, vwap
     elif score >= 3 and top_break:
-        return f"⚡ {score}/6 SCALP BUY", f"SCALP FAST | RSI {rsi_val:.0f} | Vol {vol_spike:.1f}x", res_val, sup_val, score, diff, vwap
+        return f"⚡ {score}/6 SCALP BUY", f"SCALP FAST | RSI {rsi_val:.0f} | Vol {vol_spike:.1f}x | {data_box}", res_val, sup_val, score, diff, vwap
     elif e9 < e21:
-        return f"🔻 {score}/6 SELL", f"SELL Trend | RSI {rsi_val:.0f}", res_val, sup_val, score, diff, vwap
+        return f"🔻 {score}/6 SELL", f"SELL Trend | RSI {rsi_val:.0f} | {data_box}", res_val, sup_val, score, diff, vwap
     else:
-        return f"💤 {score}/6 WAIT", f"Sideways RSI {rsi_val:.1f} | Vol {vol_spike:.1f}x | VWAP {vwap:.1f}", res_val, sup_val, score, diff, vwap
+        return f"💤 {score}/6 WAIT", f"Sideways RSI {rsi_val:.1f} | Vol {vol_spike:.1f}x | VWAP {vwap:.1f} | {data_box}", res_val, sup_val, score, diff, vwap
+    if df is None or len(df) < 6:
+        return (False,"Data kam"), (False,"Data kam"), (False,"Data kam")
+    c1 = df.iloc[-4]; c2 = df.iloc[-3]; c3 = df.iloc[-2]
+    b1 = (c1['close'] < c2['close'] < c3['close']) and (c1['close'] > c1['open'] and c2['close'] > c2['open'] and c3['close'] > c3['open'])
+    b1_txt = f"3 Band Hari: {c1['close']:.1f} < {c2['close']:.1f} < {c3['close']:.1f}" if b1 else f"3 Batti fail - {c3['close']:.1f}"
+    prev_low = df['low'].iloc[-12:-2].min()
+    body = abs(c3['close'] - c3['open'])
+    total_range = c3['high'] - c3['low'] if c3['high'] > c3['low'] else 1
+    body_pct = body / total_range * 100
+    b2 = (c3['low'] >= prev_low) and (body_pct >= 60)
+    b2_txt = f"Low Bacha {c3['low']:.1f} >= {prev_low:.1f} | Body {body_pct:.0f}%" if b2 else f"Low Toota / Wick Lambi - Body {body_pct:.0f}%"
+    if df15 is not None and len(df15) >= 3:
+        last15 = df15.iloc[-2]
+        b3 = last15['close'] > last15['open']
+        b3_txt = f"15min Band Hari {last15['close']:.1f}" if b3 else f"15min Band Laal {last15['close']:.1f}"
+    else:
+        b3, b3_txt = False, "15min Data nahi"
+    return (b1, b1_txt), (b2, b2_txt), (b3, b3_txt)
 
 def check_torture(symbol, ltp):
     now = datetime.now()
