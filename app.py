@@ -1,4 +1,3 @@
-# PART 1 - TOPU V20 SMART MONEY
 import streamlit as st
 import pandas as pd
 import requests
@@ -207,7 +206,7 @@ def get_advance_decline():
         return {"adv": adv, "dec": dec, "total": 50}
     except:
         return {"adv": 0, "dec": 0, "total": 0}
-def get_gamma_blast():
+#def get_gamma_blast():
     try:
         # NIFTY ATM ke paas ke 3 Strike ka OI Change dekh ke Gamma nikalte hai
         url = "https://api.upstox.com/v2/option/chain?instrument_key=NSE_INDEX|Nifty 50&expiry_date=" + get_next_expiry()
@@ -323,8 +322,8 @@ def get_signal_v19(df, ltp, oi_data, ad_data=None):
     ad_data.get('adv', 0) if ad_data else 0
     dec = ad_data.get('dec', 0) if ad_data else 0
     ad_txt = f"ADV {adv} / DEC {dec} {'🟢' if adv >= 30 else '🔴' if dec >= 30 else '🟡'}"
-    g = get_gamma_blast()
-    st.write(f"**GAMMA: {g['level']}** - {g['msg']}")
+    #g = get_gamma_blast()
+    #st.write(f"**GAMMA: {g['level']}** - {g['msg']}")
     data_box = f"{pcr_txt} | {ad_txt}"
     score = 0
     if e9 > e21 > e50: score += 1
