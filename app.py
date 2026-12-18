@@ -149,74 +149,7 @@ if not token:
     st.stop()
 
 headers = {'Authorization': f'Bearer {token}', 'Accept': 'application/json'}
-def play_beep(t="FIRE"):
-    try:
-        if "TRAP" in t or "TORTURE" in t:
-            js = """<script>try{var c=new(window.AudioContext||window.webkitAudioContext)();function b(f,t){var o=c.createOscillator();var g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=f;g.gain.value=1;o.start(c.currentTime+t);o.stop(c.currentTime+t+0.3);}b(900,0);b(900,0.4);b(900,0.8);b(400,1.2);}catch(e){}</script>"""
-        else:
-            js = """<script>try{var c=new(window.AudioContext||window.webkitAudioContext)();var o=c.createOscillator();var g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=800;g.gain.value=1;o.start();o.stop(c.currentTime+0.5);}catch(e){}</script>"""
-        components.html(js, height=0, width=0)
-    except: pass
-
-def get_ltp(k):
-    try:
-        enc = urllib.parse.quote(k, safe='')
-        url = f"https://api.upstox.com/v2/market-quote/ltp?instrument_key={enc}"
-        r = requests.get(url, headers=headers, timeout=10)
-        data = r.json().get('data', {})
-        if k in data: return data[k].get('last_price')
-        for v in data.values():
-            if isinstance(v, dict) and 'last_price' in v: return v['last_price']
-        return None
-    except: return None
-
-def get_candles(k, timeframe):
-    try:
-        enc = urllib.parse.quote(k, safe='')
-        url1 = f"https://api.upstox.com/v2/historical-candle/intraday/{enc}/{timeframe}"
-        r1 = requests.get(url1, headers=headers, timeout=10)
-        if r1.status_code == 200:
-            candles = r1.json().get('data', {}).get('candles', [])
-            if candles and len(candles) > 5:
-                df = pd.DataFrame(candles, columns=['time','open','high','low','close','volume','oi'])
-                df['time']=pd.to_datetime(df['time'])
-                df=df.sort_values('time').set_index('time')
-                return df.reset_index()
-        url_1 = f"https://api.upstox.com/v2/historical-candle/intraday/{enc}/1minute"
-        r2 = requests.get(url_1, headers=headers, timeout=10)
-        if r2.status_code == 200:
-            candles = r2.json().get('data', {}).get('candles', [])
-            if candles and len(candles) > 2:
-                df = pd.DataFrame(candles, columns=['time','open','high','low','close','volume','oi'])
-                df['time']=pd.to_datetime(df['time'])
-                df=df.sort_values('time').set_index('time')
-                if timeframe != "1minute":
-                    mins = {"3minute":3, "5minute":5, "15minute":15}.get(timeframe, 5)
-                    df=df.resample(f'{mins}min').agg({'open':'first','high':'max','low':'min','close':'last','volume':'sum','oi':'last'}).dropna()
-                return df.reset_index()
-        return None
-    except: return None
-
-# --- FIXED: ADVANCE / DECLINE - Upstox se, NSE Block nahi karega ---
-def get_advance_decline():
-    try:
-        # Nifty 50 ke Top Share - Inse hi pata chal jayega Market kis side hai
-        # RELIANCE, HDFC, INFY, TCS, ICICI, SBIN, etc. - 12 bade share
-        # Inke upar/neeche se hi ADV/DEC ka andaaza lag jayega
-        test_keys = [
-            "NSE_EQ|RELIANCE", "NSE_EQ|HDFCBANK", "NSE_EQ|INFY",
-            "NSE_EQ|TCS", "NSE_EQ|ICICIBANK", "NSE_EQ|SBIN",
-            "NSE_EQ|BHARTIARTL", "NSE_EQ|ITC", "NSE_EQ|LT",
-            "NSE_EQ|TITAN", "NSE_EQ|AXISBANK", "NSE_EQ|KOTAKBANK"
-        ]
-        adv, dec = 0, 0
-        for k in test_keys:
-            try:
-                enc = urllib.parse.quote(k, safe='')
-                url = f"https://api.upstox.com/v2/market-quote/quotes?instrument_key={enc}"
-                r = requests.get(url, headers=headers, timeout=5).json()
-                d = r.get('data', {}).get(k, {})
-                # LTP vs Prev Close
+ Prev Close
                 ltp = d.get('last_price', 0)
                 prev = d.get('prev_close_price', 0) or d.get('close_price', 0)
                 if ltp and prev:
@@ -292,6 +225,138 @@ def get_signal_v19(df, ltp, oi_data, ad_data=None):
     dfc = df.iloc[:-1].copy()
     dfc['typ'] = (dfc['high'] + dfc['low'] + dfc['close'])/3
     dfc['pv'] = dfc['typ'] * dfc['volume']
+def play_beep(t="FIRE"):
+    try:
+        if "TRAP" in t or "TORTURE" in t:
+            js = """<script>try{var c=new(window.AudioContext||window.webkitAudioContext)();function b(f,t){var o=c.createOscillator();var g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=f;g.gain.value=1;o.start(c.currentTime+t);o.stop(c.currentTime+t+0.3);}b(900,0);b(900,0.4);b(900,0.8);b(400,1.2);}catch(e){}</script>"""
+        else:
+            js = """<script>try{var c=new(window.AudioContext||window.webkitAudioContext)();var o=c.createOscillator();var g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=800;g.gain.value=1;o.start();o.stop(c.currentTime+0.5);}catch(e){}</script>"""
+        components.html(js, height=0, width=0)
+    except: pass
+
+def get_ltp(k):
+    try:
+        enc = urllib.parse.quote(k, safe='')
+        url = f"https://api.upstox.com/v2/market-quote/ltp?instrument_key={enc}"
+        r = requests.get(url, headers=headers, timeout=10)
+        data = r.json().get('data', {})
+        if k in data: return data[k].get('last_price')
+        for v in data.values():
+            if isinstance(v, dict) and 'last_price' in v: return v['last_price']
+        return None
+    except: return None
+
+def get_candles(k, timeframe):
+    try:
+        enc = urllib.parse.quote(k, safe='')
+        url1 = f"https://api.upstox.com/v2/historical-candle/intraday/{enc}/{timeframe}"
+        r1 = requests.get(url1, headers=headers, timeout=10)
+        if r1.status_code == 200:
+            candles = r1.json().get('data', {}).get('candles', [])
+            if candles and len(candles) > 5:
+                df = pd.DataFrame(candles, columns=['time','open','high','low','close','volume','oi'])
+                df['time']=pd.to_datetime(df['time'])
+                df=df.sort_values('time').set_index('time')
+                return df.reset_index()
+        url_1 = f"https://api.upstox.com/v2/historical-candle/intraday/{enc}/1minute"
+        r2 = requests.get(url_1, headers=headers, timeout=10)
+        if r2.status_code == 200:
+            candles = r2.json().get('data', {}).get('candles', [])
+            if candles and len(candles) > 2:
+                df = pd.DataFrame(candles, columns=['time','open','high','low','close','volume','oi'])
+                df['time']=pd.to_datetime(df['time'])
+                df=df.sort_values('time').set_index('time')
+                if timeframe != "1minute":
+                    mins = {"3minute":3, "5minute":5, "15minute":15}.get(timeframe, 5)
+                    df=df.resample(f'{mins}min').agg({'open':'first','high':'max','low':'min','close':'last','volume':'sum','oi':'last'}).dropna()
+                return df.reset_index()
+        return None
+    except: return None
+
+# --- FIXED: ADVANCE / DECLINE - Upstox se, NSE Block nahi karega ---
+def get_advance_decline():
+    try:
+        test_keys = [
+            "NSE_EQ|RELIANCE", "NSE_EQ|HDFCBANK", "NSE_EQ|INFY",
+            "NSE_EQ|TCS", "NSE_EQ|ICICIBANK", "NSE_EQ|SBIN",
+            "NSE_EQ|BHARTIARTL", "NSE_EQ|ITC", "NSE_EQ|LT",
+            "NSE_EQ|TITAN", "NSE_EQ|AXISBANK", "NSE_EQ|KOTAKBANK"
+        ]
+        adv, dec = 0, 0
+        for k in test_keys:
+            try:
+                enc = urllib.parse.quote(k, safe='')
+                url = f"https://api.upstox.com/v2/market-quote/quotes?instrument_key={enc}"
+                r = requests.get(url, headers=headers, timeout=5).json()
+                d = r.get('data', {}).get(k, {})
+                ltp = d.get('last_price', 0)
+                prev = d.get('prev_close_price', 0) or d.get('close_price', 0)
+                if ltp and prev:
+                    if ltp > prev: adv += 1
+                    elif ltp < prev: dec += 1
+            except: pass
+        if adv + dec > 0:
+            adv50 = int(adv / 12 * 50)
+            dec50 = int(dec / 12 * 50)
+            return {"adv": adv50, "dec": dec50, "total": 50}
+        return {"adv": 0, "dec": 0, "total": 0}
+    except:
+        return {"adv": 0, "dec": 0, "total": 0}
+
+def get_option_chain_oi(underlying="NSE_INDEX|Nifty 50"):
+    try:
+        enc = urllib.parse.quote(underlying, safe='')
+        url = f"https://api.upstox.com/v2/option/chain?instrument_key={enc}"
+        r = requests.get(url, headers=headers, timeout=15).json()
+        data = r.get('data', [])
+        if not data: return None
+        spot = get_ltp(underlying) or 0
+        atm = round(spot/50)*50 if spot else 0
+        minus_ce, minus_pe = [], []
+        total_ce_oi, total_pe_oi, total_ce_chg, total_pe_chg = 0,0,0,0
+        for item in data:
+            strike = item.get('strike_price', 0)
+            if atm and abs(strike - atm) > 500: continue
+            ce = item.get('call_options', {}); pe = item.get('put_options', {})
+            ce_chg = ce.get('oi_change', 0) or ce.get('change_oi', 0)
+            pe_chg = pe.get('oi_change', 0) or pe.get('change_oi', 0)
+            total_ce_oi+=ce.get('oi',0); total_pe_oi+=pe.get('oi',0)
+            total_ce_chg+=ce_chg; total_pe_chg+=pe_chg
+            if ce_chg < -100000: minus_ce.append(f"{strike}CE {ce_chg/100000:.1f}L")
+            if pe_chg < -100000: minus_pe.append(f"{strike}PE {pe_chg/100000:.1f}L")
+        pcr = total_pe_oi / total_ce_oi if total_ce_oi>0 else 0
+        if pcr == 0: pcr_txt = "PCR -- (Market Band)"
+        elif pcr >= 1.10: pcr_txt = f"PCR {pcr:.2f} 🟢 CALL POSITIVE"
+        elif pcr <= 0.90: pcr_txt = f"PCR {pcr:.2f} 🔴 PUT POSITIVE"
+        else: pcr_txt = f"PCR {pcr:.2f} 🟡 CONFUSED / DOJI"
+        return {"pcr": pcr, "pcr_txt": pcr_txt, "ce_chg": total_ce_chg, "pe_chg": total_pe_chg, "minus_ce": minus_ce, "minus_pe": minus_pe, "atm": atm, "total_ce": total_ce_oi, "total_pe": total_pe_oi}
+    except: return None
+
+def get_3batti_5min(df, df15, ltp):
+    if df is None or len(df) < 6:
+        return (False,"Data kam"), (False,"Data kam"), (False,"Data kam")
+    c1 = df.iloc[-4]; c2 = df.iloc[-3]; c3 = df.iloc[-2]
+    b1 = (c1['close'] < c2['close'] < c3['close']) and (c1['close'] > c1['open'] and c2['close'] > c2['open'] and c3['close'] > c3['open'])
+    b1_txt = f"3 Band Hari: {c1['close']:.1f} < {c2['close']:.1f} < {c3['close']:.1f}" if b1 else f"3 Batti fail - {c3['close']:.1f}"
+    prev_low = df['low'].iloc[-12:-2].min()
+    body = abs(c3['close'] - c3['open'])
+    total_range = c3['high'] - c3['low'] if c3['high'] > c3['low'] else 1
+    body_pct = body / total_range * 100
+    b2 = (c3['low'] >= prev_low) and (body_pct >= 60)
+    b2_txt = f"Low Bacha {c3['low']:.1f} >= {prev_low:.1f} | Body {body_pct:.0f}%" if b2 else f"Low Toota / Wick Lambi - Body {body_pct:.0f}%"
+    if df15 is not None and len(df15) >= 3:
+        last15 = df15.iloc[-2]
+        b3 = last15['close'] > last15['open']
+        b3_txt = f"15min Band Hari {last15['close']:.1f}" if b3 else f"15min Band Laal {last15['close']:.1f}"
+    else:
+        b3, b3_txt = False, "15min Data nahi"
+    return (b1, b1_txt), (b2, b2_txt), (b3, b3_txt)
+# PART 3 - SIGNAL + UI
+def get_signal_v19(df, ltp, oi_data, ad_data=None):
+    if df is None or len(df) < 10: return "💤 WAIT", "Data kam hai", 0, 0, 0, 0, 0
+    dfc = df.iloc[:-1].copy()
+    dfc['typ'] = (dfc['high'] + dfc['low'] + dfc['close'])/3
+    dfc['pv'] = dfc['typ'] * dfc['volume']
     vwap = dfc['pv'].cumsum().iloc[-1] / dfc['volume'].cumsum().iloc[-1] if dfc['volume'].sum() > 0 else dfc['close'].iloc[-1]
     dfc['EMA9']=dfc['close'].ewm(span=9, adjust=False).mean()
     dfc['EMA21']=dfc['close'].ewm(span=21, adjust=False).mean()
@@ -318,9 +383,12 @@ def get_signal_v19(df, ltp, oi_data, ad_data=None):
         ce_chg=oi_data.get('ce_chg',0); pe_chg=oi_data.get('pe_chg',0)
         if ce_chg < -500000 and top_break: return f"🔴 MINUS OI TRAP", f"SL HUNT! CE OI {ce_chg/100000:.1f}L MINUS", res_val, sup_val, 0, diff, vwap
         if pe_chg < -500000 and ltp and ltp < sup_val*1.002: return f"🟢 MINUS OI BULL", f"BULL REVERSAL! PE OI {pe_chg/100000:.1f}L MINUS", res_val, sup_val, 0, diff, vwap
-    # --- NAYA: TOTAL DATA BOX ---
-    pcr = oi_data.get('pcr', 1) if oi_data else 1
-    pcr_txt = oi_data.get('pcr_txt', f"PCR {pcr:.2f}") if oi_data else f"PCR {pcr:.2f}"
+    # --- TOTAL DATA BOX ---
+    pcr = oi_data.get('pcr', 0) if oi_data else 0
+    if pcr == 0:
+        pcr_txt = "PCR -- (Market Band)"
+    else:
+        pcr_txt = oi_data.get('pcr_txt', f"PCR {pcr:.2f}") if oi_data else "PCR --"
     adv = ad_data.get('adv', 0) if ad_data else 0
     dec = ad_data.get('dec', 0) if ad_data else 0
     ad_txt = f"ADV {adv} / DEC {dec} {'🟢' if adv >= 30 else '🔴' if dec >= 30 else '🟡'}"
@@ -332,34 +400,12 @@ def get_signal_v19(df, ltp, oi_data, ad_data=None):
     if ltp and ltp > vwap: score += 1
     if vol_spike >= 1.5: score += 1
     if top_break: score += 1
-    pcr = oi_data.get('pcr', 1) if oi_data else 1
     if score >= 5 and pcr > 1:
         return f"🔥 {score}/6 FIRE BUY", f"BUY OK | RSI {rsi_val:.0f} | VWAP {vwap:.1f} | Vol {vol_spike:.1f}x | TGT {(ltp if ltp else last['close'])+atr_val*1.5:.1f} | {data_box}", res_val, sup_val, score, diff, vwap
     elif score >= 3 and top_break:
         return f"⚡ {score}/6 SCALP BUY", f"SCALP FAST | RSI {rsi_val:.0f} | Vol {vol_spike:.1f}x | {data_box}", res_val, sup_val, score, diff, vwap
     elif e9 < e21:
-        return f"🔻 {score}/6 SELL", f"SELL Trend | RSI {rsi_val:.0f} | {data_box}", res_val, sup_val, score, diff, vwap
-    else:
-        return f"💤 {score}/6 WAIT", f"Sideways RSI {rsi_val:.1f} | Vol {vol_spike:.1f}x | VWAP {vwap:.1f} | {data_box}", res_val, sup_val, score, diff, vwap
-    if df is None or len(df) < 6:
-        return (False,"Data kam"), (False,"Data kam"), (False,"Data kam")
-    c1 = df.iloc[-4]; c2 = df.iloc[-3]; c3 = df.iloc[-2]
-    b1 = (c1['close'] < c2['close'] < c3['close']) and (c1['close'] > c1['open'] and c2['close'] > c2['open'] and c3['close'] > c3['open'])
-    b1_txt = f"3 Band Hari: {c1['close']:.1f} < {c2['close']:.1f} < {c3['close']:.1f}" if b1 else f"3 Batti fail - {c3['close']:.1f}"
-    prev_low = df['low'].iloc[-12:-2].min()
-    body = abs(c3['close'] - c3['open'])
-    total_range = c3['high'] - c3['low'] if c3['high'] > c3['low'] else 1
-    body_pct = body / total_range * 100
-    b2 = (c3['low'] >= prev_low) and (body_pct >= 60)
-    b2_txt = f"Low Bacha {c3['low']:.1f} >= {prev_low:.1f} | Body {body_pct:.0f}%" if b2 else f"Low Toota / Wick Lambi - Body {body_pct:.0f}%"
-    if df15 is not None and len(df15) >= 3:
-        last15 = df15.iloc[-2]
-        b3 = last15['close'] > last15['open']
-        b3_txt = f"15min Band Hari {last15['close']:.1f}" if b3 else f"15min Band Laal {last15['close']:.1f}"
-    else:
-        b3, b3_txt = False, "15min Data nahi"
-    return (b1, b1_txt), (b2, b2_txt), (b3, b3_txt)
-
+        return f"🔻 {score}/6 SELL
 def check_torture(symbol, ltp):
     now = datetime.now()
     if symbol not in st.session_state.price_history: st.session_state.price_history[symbol] = []
